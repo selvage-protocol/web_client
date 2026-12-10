@@ -121,6 +121,10 @@ grep -q 'proxy_pass http://server.internal:8080;' "$relay" \
 generate 0 "selvaged:8080"
 grep -q 'proxy_pass http://selvaged:8080;' "$relay" \
     || fail "the bare service name and port the other compose file uses was not taken"
+# One trailing dot is the FQDN spelling of the same host and is kept in what nginx resolves.
+generate 0 "relay.example.com."
+grep -q 'proxy_pass http://relay.example.com.;' "$relay" \
+    || fail "a trailing-dot host was not taken as written"
 echo "scheme handling: trailing slash stripped, https kept below, bare host:port defaulted to http"
 
 echo "=== https: SNI and verification against the image's CA bundle ==="
