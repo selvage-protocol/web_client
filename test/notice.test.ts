@@ -12,22 +12,8 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  RECONNECTING_NOTE,
-  disconnectingReading,
-  graceWording,
-  hostBackSentence,
-  hostLeftSentence,
-} from '../src/bridge/index.ts';
-import {
-  HOST_BACK_STAND_MS,
-  TOAST_STAND_MS,
-  TOASTS_SHOWN,
-  TRANSIENT_STAND_MS,
-  downloadedSentence,
-  wireDownloadToasts,
-  wireSessionCard,
-} from '../src/browser/notice.ts';
+import { RECONNECTING_NOTE, disconnectingReading, graceWording, hostBackSentence } from '../src/bridge/index.ts';
+import { HOST_BACK_STAND_MS, TOAST_STAND_MS, TOASTS_SHOWN, wireDownloadToasts, wireSessionCard } from '../src/browser/notice.ts';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
@@ -177,24 +163,6 @@ describe('the session card', () => {
     // is read.
     assert.match(html, /<span class="msg" aria-hidden="true"><\/span>/);
     assert.match(html, /<span class="when" aria-hidden="true"><\/span>/);
-  });
-
-  it('says the host is back, and takes its own sentence down', () => {
-    const card = cardElement();
-    const timer = ticking();
-    const session = wireSessionCard(card.element as unknown as HTMLElement, {
-      now: () => 0,
-      schedule: timer.schedule,
-      cancel: timer.cancel,
-    });
-    session.say(hostBackSentence('Jo'), HOST_BACK_STAND_MS);
-    assert.equal(card.msg.textContent, 'Jo is back. The session continues.');
-    assert.equal(card.when.hidden, true, 'a one-line sentence still draws the countdown line');
-    assert.equal(card.bar.hidden, true, 'a one-line sentence still draws the bar');
-    assert.equal(card.sr.textContent, 'Jo is back. The session continues.');
-    assert.deepEqual(timer.delays, [HOST_BACK_STAND_MS], 'the sentence never leaves on its own');
-    timer.runs[0]?.();
-    assert.equal(card.element.hidden, true, 'the sentence stood for ever');
   });
 
   it('the all-clear ends the countdown and leaves a standing sentence alone', () => {

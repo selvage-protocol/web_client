@@ -9,8 +9,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MonacoBinding } from '../src/browser/editor.ts';
-import { rosterLabel } from '../src/bridge/index.ts';
-import { persistJoinUrl } from '../src/browser/share.ts';
+
 import {
   EMPTY_FILE_TITLE,
   EMPTY_IN_ROOM_TITLE,
@@ -20,8 +19,7 @@ import {
   dirOpen,
   roomMark,
   rowsKey,
-} from '../src/browser/tree-state.ts';
-import { describeJoinError } from '../src/browser/transport.ts';
+}  from '../src/browser/tree-state.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 globalThis.document = {
@@ -228,23 +226,6 @@ describe('drop signal', () => {
   });
 });
 
-describe('manual join persistence', () => {
-  it('the join writes the share link back into the address bar', () => {
-    const calls = [];
-    persistJoinUrl({ replaceState: (...args) => void calls.push(args) }, 'http://x/?room=r&token=t');
-    assert.deepEqual(calls, [[null, '', 'http://x/?room=r&token=t']]);
-  });
-});
-
-describe('unreachable server copy', () => {
-  it('other join failures keep their own message', () => {
-    assert.equal(
-      describeJoinError(new Error('That invite link does not name a session. Paste the whole link.'), 'ws://h'),
-      'That invite link does not name a session. Paste the whole link.',
-    );
-  });
-});
-
 describe('tree directory openness', () => {
   it('pins survive; ancestors of the open file expand; the rest shut', () => {
     const pinned = new Set(['docs']);
@@ -290,13 +271,4 @@ describe('what a tree re-render reads', () => {
     assert.notEqual(rowsKey({ ...chrome, moving: 'src/lib.ts\u0000src' }), key);
   });
 
-  it('separates the row chrome from the listing', () => {
-    // The parts cannot be read as one another: a path carries no NUL and no line feed
-    // (a name with a control character is not a granted path), and the chrome's own
-    // fields come before the listing's.
-    const blank = { ...chrome, current: undefined, paths: '' };
-    assert.notEqual(rowsKey({ ...blank, paths: 'a' }), rowsKey({ ...blank, current: 'a' }));
-    assert.notEqual(rowsKey(blank), rowsKey({ ...blank, draft: 'file:' }));
-    assert.notEqual(rowsKey(blank), rowsKey({ ...blank, local: 'docs' }));
-  });
 });

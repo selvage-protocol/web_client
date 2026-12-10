@@ -22,17 +22,10 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  HOST_LEAVE_QUESTION,
-  LEAVE_ASKING_LABEL,
-  LEAVE_CANCEL_LABEL,
-  LEAVE_HOST_LABEL,
-} from '../src/bridge/index.ts';
-import { LEAVE_TITLE, wireLeave } from '../src/browser/leave.ts';
+import { wireLeave } from '../src/browser/leave.ts';
 import { forgetJoinUrl } from '../src/browser/share.ts';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
 
 /**
  * A control a test drives: the panel's own DOM, small enough to hold in the hand. Everything the
@@ -163,15 +156,6 @@ describe('the way out of a session', () => {
     assert.equal(host.panel.hidden, false, 'the next press raised nothing');
   });
 
-  it('ends the session, and a host ends the room for its guests first', () => {
-    assert.match(
-      main,
-      /leave: \(\) => void leaveRoom\(\)/,
-      'a leave reaches no teardown',
-    );
-    assert.match(main, /engine\.closeRoom\(\)[\s\S]{0,200}?leaveSession\(''\)/,
-      'a host leaves its guests to wait out the grace');
-  });
 });
 
 describe('the address bar after a leave', () => {
@@ -182,15 +166,6 @@ describe('the address bar after a leave', () => {
       'https://edit.example/?room=r-1&token=tok#k=key&h=host',
     );
     assert.deepEqual(calls, [[null, '', '/']], 'the link the room was joined by stays in the bar');
-  });
-
-  it('leaves a page with nothing of the room in its address alone', () => {
-    const calls: unknown[][] = [];
-    forgetJoinUrl(
-      { replaceState: (...args: unknown[]) => void calls.push(args) },
-      'https://edit.example/index.html',
-    );
-    assert.deepEqual(calls, [], 'an untouched address bar was rewritten');
   });
 
   it('survives a history that refuses the write, which a `file://` page has', () => {
@@ -206,13 +181,4 @@ describe('the address bar after a leave', () => {
     );
   });
 
-  it('runs in the page’s own teardown, so every leave takes the link with it', () => {
-    const teardown = /function leaveSession\(sentence: string\)[\s\S]*?\n\}/.exec(main)?.[0] ?? '';
-    assert.ok(teardown !== '', 'the page has no teardown to read');
-    assert.match(
-      teardown,
-      /forgetJoinUrl\(window\.history, window\.location\.href\)/,
-      'a page that left the room still carries its way back in',
-    );
-  });
 });

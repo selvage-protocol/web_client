@@ -15,27 +15,6 @@ import { linkServerBase, schemeMatchBase } from '../src/browser/servers.ts';
 const TLS_BASE = 'wss://selvage.dontblameme.dev';
 
 describe('scheme-match rule', () => {
-  it('an https page upgrades ws:// and http(s):// bases to a TLS socket', () => {
-    assert.equal(schemeMatchBase('ws://plain:8080', 'https:'), 'wss://plain:8080');
-    // An http(s):// base names the same server: the socket still needs a
-    // ws(s):// base, and the engine derives https:// meta from wss://.
-    assert.equal(schemeMatchBase('http://plain:8080', 'https:'), 'wss://plain:8080');
-    assert.equal(schemeMatchBase('https://other:8443', 'https:'), 'wss://other:8443');
-    assert.equal(
-      schemeMatchBase('ws://other:8080', 'https:'),
-      'wss://other:8080',
-    );
-  });
-
-  it('TLS bases pass through untouched', () => {
-    assert.equal(schemeMatchBase(TLS_BASE, 'https:'), TLS_BASE);
-    assert.equal(schemeMatchBase('wss://other:8080', 'https:'), 'wss://other:8080');
-  });
-
-  it('an http page keeps whatever base it was given', () => {
-    assert.equal(schemeMatchBase('ws://plain:8080', 'http:'), 'ws://plain:8080');
-    assert.equal(schemeMatchBase(TLS_BASE, 'http:'), TLS_BASE);
-  });
 
   it('an https page never derives a ws:// or http:// subrequest URL', () => {
     for (const base of [

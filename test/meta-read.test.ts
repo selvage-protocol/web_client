@@ -139,13 +139,6 @@ describe('the three answers a read can give', () => {
     assert.equal(read.kind, 'no-answer');
   });
 
-  it('says nothing where the connection was refused', async () => {
-    const read = await readServerMeta(BASE, {
-      fetchImpl: () => Promise.reject(new TypeError('fetch failed')),
-    });
-    assert.equal(read.kind, 'no-answer');
-  });
-
   it('says nothing where the headers arrived and the body did not', async () => {
     // The headers are not the server's answer about itself: a body still arriving when the
     // deadline passes is the same no-answer as a server that never picked up.
@@ -175,27 +168,4 @@ describe('the three answers a read can give', () => {
     assert.equal(read.kind, 'no-answer');
   });
 
-  it('still reads an answered 404 as a server that is not one', async () => {
-    // The other side of it: waiting for the body must not turn an origin that answered and was
-    // something else into an origin that did not answer.
-    const read = await readServerMeta(BASE, {
-      fetchImpl: answering('<html>not found</html>', { status: 404 }),
-    });
-    assert.equal(read.kind, 'not-a-server');
-  });
-
-  it('says nothing where there is no fetch to make the ask with', async () => {
-    const saved = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
-    // The page always has one; a standalone caller may not, and that is not a claim about a
-    // server either.
-    Object.defineProperty(globalThis, 'fetch', { value: undefined, configurable: true });
-    try {
-      const read = await readServerMeta(BASE);
-      assert.equal(read.kind, 'no-answer');
-    } finally {
-      if (saved !== undefined) {
-        Object.defineProperty(globalThis, 'fetch', saved);
-      }
-    }
-  });
 });

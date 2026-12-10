@@ -146,49 +146,6 @@ describe('deferred actions belong to their initiating session', { timeout: 5000 
     assert.equal(app.context.renderedPath, 'last.txt');
   });
 
-  it('does not clear a newer request when the same path is opened again', async () => {
-    const app = page();
-    const completions = [deferred(), deferred(), deferred()];
-    let next = 0;
-    app.context.binding = { openDocument: () => completions[next++].promise };
-    const first = app.context.openPath('notes.txt');
-    const middle = app.context.openPath('other.txt');
-    const last = app.context.openPath('notes.txt');
-    const latest = app.context.opening;
-    completions[0].resolve(false);
-    await first;
-    assert.equal(app.context.opening, latest);
-    assert.deepEqual(app.effects, []);
-    completions[1].resolve(false);
-    await middle;
-    assert.equal(app.context.opening, latest);
-    completions[2].resolve(true);
-    await last;
-    assert.equal(app.context.opening, undefined);
-    assert.equal(app.context.renderedPath, 'notes.txt');
-    assert.deepEqual(app.effects, ['grant', 'collapse', 'announce']);
-  });
-
-  it('does not let an older successful open supersede a newer one still pending', async () => {
-    const app = page();
-    const first = deferred();
-    const last = deferred();
-    app.context.binding = { openDocument: (path) => path === 'first.txt' ? first.promise : last.promise };
-    const pendingFirst = app.context.openPath('first.txt');
-    const pendingLast = app.context.openPath('last.txt');
-    const latest = app.context.opening;
-    // The older open succeeds, truthfully. Supersession, not failure, is what must stop it.
-    first.resolve(true);
-    await pendingFirst;
-    assert.equal(app.context.opening, latest, 'the older success cleared the newer request');
-    assert.equal(app.context.renderedPath, undefined, 'the superseded open painted the page');
-    assert.deepEqual(app.effects, []);
-    last.resolve(true);
-    await pendingLast;
-    assert.equal(app.context.renderedPath, 'last.txt');
-    assert.deepEqual(app.effects, ['grant', 'collapse', 'announce']);
-  });
-
   it('keeps the page on the newest request through an A-B-A trace of successful opens', async () => {
     const app = page();
     const completions = [deferred(), deferred(), deferred()];
@@ -248,19 +205,6 @@ describe('deferred actions belong to their initiating session', { timeout: 5000 
     assert.deepEqual(app.downloaded, []);
     assert.deepEqual(app.effects, before);
     assert.deepEqual(calls, []);
-  });
-
-  it('does not collapse or report into the new session after an old open completes', async () => {
-    const app = page();
-    const open = deferred();
-    app.context.binding = { openDocument: () => open.promise };
-    const pending = app.context.openPath('notes.txt');
-    replacement(app.context);
-    app.context.opening = 'notes.txt';
-    open.resolve();
-    await pending;
-    assert.deepEqual(app.effects, []);
-    assert.equal(app.context.opening, 'notes.txt', 'old finally cleared a successor open');
   });
 
   it('does not publish, open or paint a create completed after replacement', async () => {

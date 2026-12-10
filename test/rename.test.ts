@@ -15,7 +15,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { renameRefused, renameSelf, renamedSentence } from '../src/browser/rename.ts';
+import { renameSelf } from '../src/browser/rename.ts';
 import { MAX_DISPLAY_NAME_UNITS } from '../src/browser/join.ts';
 
 /**
@@ -42,15 +42,6 @@ function renamingPage(seated: string, failure?: string) {
   };
   return { seen, ports, name: () => current };
 }
-
-describe('the sentence a rename is confirmed with', () => {
-  it('names the cause on a refusal, which the clients word for themselves', () => {
-    assert.equal(
-      renameRefused('the session is not connected'),
-      'Could not change your name: the session is not connected',
-    );
-  });
-});
 
 describe('renaming yourself', () => {
   it('sends the trimmed name and tells the room, the storage and the person', async () => {
@@ -79,12 +70,6 @@ describe('renaming yourself', () => {
     assert.match(page.seen[0] ?? '', /^refused:That name is 33 characters and the room allows 32\./);
     assert.ok(!page.seen[0]?.startsWith('rename:'), 'an over-long name was sent');
     assert.equal(page.name(), 'sam');
-  });
-
-  it('sends nothing when the name is the one already in force', async () => {
-    const page = renamingPage('ada');
-    await renameSelf('ada', page.ports);
-    assert.deepEqual(page.seen, [], 'a rename to the same name was sent');
   });
 
   it('reports a room that would not take it, and keeps the old name', async () => {

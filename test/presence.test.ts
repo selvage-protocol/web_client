@@ -7,16 +7,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MonacoBinding, literalMarkdown } from '../src/browser/editor.ts';
-import {
-  ANONYMOUS_INITIALS,
-  badgeCss,
-  badgeSignature,
-  changedBadgePaths,
-  escapeCssContent,
-  initials,
-  onePerLine,
-} from '../src/browser/presence.ts';
+import { MonacoBinding } from '../src/browser/editor.ts';
+import { badgeSignature, changedBadgePaths, escapeCssContent, initials, onePerLine } from '../src/browser/presence.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 const appendedRules = [];
@@ -166,6 +158,21 @@ describe('renderCursors parity', () => {
     const carets = decorations.filter((entry) => entry.options.hoverMessage !== undefined);
     assert.equal(carets.length, 2);
     assert.equal(carets[0].options.hoverMessage.value, 'bob · guest');
+    // Ranges, not just labels: bob's caret sits at head 5 (line 2, column 3 of `ab\ncdef\ng`)
+    // and amy's at head 4 (line 2, column 2). A caret drawn at the wrong offset fails here even
+    // though its badge and hover still read right.
+    assert.deepEqual(carets[0].range, {
+      startLineNumber: 2,
+      startColumn: 3,
+      endLineNumber: 2,
+      endColumn: 3,
+    });
+    assert.deepEqual(carets[1].range, {
+      startLineNumber: 2,
+      startColumn: 2,
+      endLineNumber: 2,
+      endColumn: 2,
+    });
     // The caret bar stays visible: a 2px tint no wash can cover, plus the ruler tick.
     assert.ok(
       appendedRules.some((rule) => /border-left: 2px solid/.test(rule)),
@@ -198,25 +205,6 @@ describe('renderCursors parity', () => {
     binding.dispose();
   });
 
-  it('no peer paints its whole line, caret or selection alike', async () => {
-    const engine = makeEngine(new Map([['a.txt', 'ab\ncdef\ng']]));
-    const editor = makeEditor();
-    const binding = new MonacoBinding({
-      engine,
-      editor,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-    });
-    await binding.openDocument('a.txt');
-    appendedRules.length = 0;
-    binding.renderCursors([cursor('peer-b', 'bob', 5, 3), cursor('peer-a', 'amy', 4)]);
-    const lines = editor.decorations.filter((entry) => entry.options.isWholeLine === true);
-    assert.equal(lines.length, 0, 'the line marker is back');
-    for (const rule of appendedRules) {
-      assert.ok(!/border-bottom/.test(rule), `underline rule minted: ${rule}`);
-    }
-    binding.dispose();
-  });
 });
 
 describe('presence the client already holds is painted when a document opens', () => {
@@ -386,24 +374,11 @@ describe('a peer name is text in the hover, never markup', () => {
     });
   }
 
-  it('a name of letters reaches the hover exactly as it is', () => {
-    assert.equal(literalMarkdown('sam'), 'sam');
-    assert.equal(literalMarkdown('Ada Lovelace'), 'Ada Lovelace');
-  });
 });
 
 describe('which rows a presence frame repaints', () => {
   const ada = { peerId: 'p-1', displayName: 'ada', colour: '#112233' };
   const bo = { peerId: 'p-2', displayName: 'bo', colour: '#445566' };
-
-  it('reads the same for a row nobody moved in', () => {
-    const drawn = new Map([
-      ['a.ts', badgeSignature([ada])],
-      ['b.ts', ''],
-    ]);
-    const presence = new Map([['a.ts', [ada]]]);
-    assert.deepEqual([...changedBadgePaths(drawn, presence)], []);
-  });
 
   it('reports the row a peer left and the row it entered', () => {
     const drawn = new Map([

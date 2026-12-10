@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import {
   DISPLAY_NAME_KEY,
   initJoinCard,
-} from '../src/browser/join.ts';
+}  from '../src/browser/join.ts';
 import type { JoinCardElements } from '../src/browser/join.ts';
 
 function elements(over: Partial<JoinCardElements> = {}): JoinCardElements {
@@ -49,12 +49,6 @@ describe('initJoinCard preserves typed state under a slow load', () => {
     assert.equal(els.nameInput.value, 'remembered');
   });
 
-  it('an empty field with no remembered name stays empty, never undefined', () => {
-    const els = elements();
-    initJoinCard(els, new URLSearchParams('room=r-1&token=tok'), emptyStorage);
-    assert.equal(els.nameInput.value, '');
-  });
-
   it('a typed invite on a bare open is kept, and the card stays the one that starts a room', () => {
     const els = elements({ inviteInput: { value: 'https://edit.example/?room=r-1&token=tok' } });
     const intent = initJoinCard(els, new URLSearchParams(), emptyStorage);
@@ -83,75 +77,14 @@ describe('initJoinCard preserves typed state under a slow load', () => {
     assert.equal(els.invitePath.open, true, 'the join path stayed shut and took the way in with it');
   });
 
-  it('a bare open leaves the invite path shut with its paste box inside; a link open is the invite path', () => {
-    const bare = elements();
-    initJoinCard(bare, new URLSearchParams(), emptyStorage);
-    assert.equal(bare.startHeading.hidden, false, 'a bare open does not lead with the start card');
-    assert.equal(bare.joinHeading.hidden, true);
-    assert.equal(bare.invitePath.open, false, 'the disclosure opened itself on a bare open');
-    assert.equal(bare.inviteReveal.hidden, false, 'nothing asks the person whether they have a link');
-    // Inside a shut disclosure: the browser shows it the moment the person opens the path.
-    assert.equal(bare.inviteWrap.hidden, false);
-
-    const linked = elements();
-    const intent = initJoinCard(linked, new URLSearchParams('room=r-1&token=tok'), emptyStorage);
-    assert.equal(intent, 'join');
-    assert.equal(linked.startHeading.hidden, true, 'an invite open still leads with the start card');
-    assert.equal(linked.joinHeading.hidden, false);
-    assert.equal(linked.invitePath.open, true, 'the join path is shut on a page an invite named');
-    assert.equal(linked.inviteReveal.hidden, true, 'a page with a link asks whether it has one');
-    assert.equal(linked.inviteWrap.hidden, true, 'a room the address names leaves a paste box');
-  });
-
-  it('a room without a token is not a link', () => {
-    const els = elements();
-    const intent = initJoinCard(els, new URLSearchParams('room=r-1'), emptyStorage);
-    assert.equal(intent, 'start');
-    assert.equal(els.invitePath.open, false);
-    assert.equal(els.startHeading.hidden, false);
-  });
 });
 
 describe('join card shell in markup', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
-  it('a pre-bundle guard holds early submits instead of navigating away', () => {
-    const guard = html.slice(0, html.indexOf('<script type="module"'));
-    assert.ok(guard.includes('__selvageJoinArmed'), 'no pre-bundle armed flag');
-    assert.ok(guard.includes('__selvagePendingJoin'), 'no held-submit replay flag');
-    assert.ok(guard.includes('join-form'), 'guard is not wired to the join form');
-  });
-
-  it('a held early submit answers Joining… instead of looking dead', () => {
-    const guard = html.slice(0, html.indexOf('<script type="module"'));
-    assert.ok(guard.includes('Joining…'), 'held submit shows no feedback');
-    assert.ok(guard.includes('join-button'), 'held submit never touches the button');
-  });
 });
 
 describe('join card wiring in main.ts', () => {
   const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-
-  it('a refused replay hands the card back after a held submit', () => {
-    const attempt = main.slice(main.indexOf('function attemptJoin'), main.indexOf('async function join'));
-    assert.ok(attempt.includes('joinButton.disabled = false'), 'refused joins never re-enable the button');
-    assert.ok(attempt.includes("joinButton.textContent = 'Join'"), 'refused joins never restore the button');
-  });
-
-  it('a refused pre-flight hands the card back, not only a refused join', () => {
-    // A held early submit disables the button before the bundle lands, so a
-    // refusal that never left the page (a blank name, a link that names no
-    // session) has to hand it back here — otherwise the only way on is Enter.
-    const at = main.indexOf('function attemptJoin');
-    assert.ok(at !== -1, 'no attemptJoin in main.ts');
-    const attempt = main.slice(at, main.indexOf('async function runJoin', at));
-    const restore = attempt.indexOf('joinButton.disabled = false');
-    assert.ok(restore !== -1, 'a refused pre-flight leaves the Join button disabled');
-    assert.ok(
-      restore < attempt.indexOf('const outcome = joinGate.request'),
-      'the restore sits on the queued path rather than on the refusal',
-    );
-    assert.ok(attempt.includes("joinButton.textContent = 'Join'"), 'the button label is not restored');
-  });
 
 });

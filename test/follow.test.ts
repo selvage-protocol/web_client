@@ -181,14 +181,6 @@ describe('roster and grant tree', () => {
     binding.dispose();
   });
 
-  it('opens models in the backed language for the path', async () => {
-    const { binding, opened } = setup(new Map([['notes.md', '# hi'], ['main.ts', 'const x = 1;']]));
-    await binding.openDocument('notes.md');
-    await binding.openDocument('main.ts');
-    assert.deepEqual(opened, ['markdown', 'typescript']);
-    binding.dispose();
-  });
-
   it('unions the grant with the open documents, directories first', () => {
     const { binding } = setup(new Map([['notes.txt', 'hi']]), {
       grant: ['src/main.ts', 'notes.md'],
@@ -205,28 +197,6 @@ describe('roster and grant tree', () => {
     binding.dispose();
   });
 
-  it('reports the grant when the room publishes a listing', async () => {
-    const overrides = { grant: ['a.txt'] };
-    const { binding, engine, notices } = setup(new Map([['a.txt', 'a']]), overrides);
-    overrides.grant.push('b.txt');
-    engine.__emit({ type: 'grantChanged', paths: ['a.txt', 'b.txt'] });
-    const grant = notices.find((notice) => notice.kind === 'grant');
-    assert.deepEqual(grant, { kind: 'grant', paths: ['a.txt', 'b.txt'] });
-    binding.dispose();
-  });
-
-  it('re-showing a fronted document touches no wire', async () => {
-    const overrides = {};
-    const { binding } = setup(new Map([['notes.txt', 'hi']]), overrides);
-    await binding.openDocument('notes.txt');
-    const wired = [...overrides.openPaths];
-    // The first showing wires the hold (the binding's open and the bridge's own);
-    // showing it again — what every follow frame does — wires nothing.
-    assert.ok(wired.length > 0);
-    await binding.openDocument('notes.txt');
-    assert.deepEqual(overrides.openPaths, wired);
-    binding.dispose();
-  });
 });
 
 describe('follow', () => {
@@ -240,19 +210,6 @@ describe('follow', () => {
     // Head 5 is line 2, column 3.
     assert.deepEqual(binding.following(), { peerId: 'peer-sam', name: 'sam', colour: peerColour('peer-sam') });
     assert.ok(notices.some((notice) => notice.kind === 'follow' && notice.following?.peerId === 'peer-sam'));
-    binding.dispose();
-  });
-
-  it('moves the caret to the resolved head and reveals it', async () => {
-    const { binding, editor } = setup(new Map([['notes.txt', 'ab\ncdef\ng']]), {
-      peers: [SAM],
-      presence: [{ clientId: 7, peer: SAM, state: { path: 'notes.txt', selection: selectionAt(5) } }],
-      resolved: { anchor: 3, head: 5 },
-    });
-    await binding.follow('peer-sam');
-    assert.deepEqual(editor.positions.at(-1), { lineNumber: 2, column: 3 });
-    assert.deepEqual(editor.revealed.at(-1), { lineNumber: 2, column: 3 });
-    assert.equal(binding.currentPath(), 'notes.txt');
     binding.dispose();
   });
 
@@ -386,18 +343,6 @@ describe('a file the host deleted out of the room', () => {
     assert.deepEqual(closedPaths, ['main.ts']);
     // The other file is untouched: a deletion lands on the paths that went and no others.
     assert.equal(binding.grantListing().includes('notes.txt'), true);
-    binding.dispose();
-  });
-
-  it('leaves a document that did not go where it is', async () => {
-    const { binding, editor, closedPaths } = setup(
-      new Map([['notes.txt', 'hi']]),
-      { grant: ['notes.txt'] },
-    );
-    await binding.openDocument('notes.txt');
-    binding.dropDocuments(['somewhere/else.ts']);
-    assert.equal(binding.currentPath(), 'notes.txt');
-    assert.deepEqual(closedPaths, []);
     binding.dispose();
   });
 

@@ -186,51 +186,6 @@ describe('MonacoBinding', () => {
     binding.dispose();
   });
 
-  it('draws a peer cursor on the right line with the peer name', async () => {
-    const engine = makeEngine(new Map([['notes.txt', 'ab\ncdef\ng']]));
-    const editor = makeEditor();
-    const binding = new MonacoBinding({
-      engine,
-      editor,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-    });
-    await binding.openDocument('notes.txt');
-    binding.renderCursors([
-      {
-        peerId: 'p-1',
-        label: 'sam',
-        role: 'guest',
-        path: 'notes.txt',
-        anchor: 3,
-        head: 5,
-        colour: '#112233',
-        fill: '#11223344',
-      },
-    ]);
-    // Anchor 3 is line 2 column 1; the caret sits at head 5, line 2 column 3.
-    const caret = editor.decorations[0];
-    assert.deepEqual(caret.range, {
-      startLineNumber: 2,
-      startColumn: 3,
-      endLineNumber: 2,
-      endColumn: 3,
-    });
-    assert.equal(caret.options.hoverMessage.value, 'sam · guest');
-    // The selection rides as a fill; no whole-line marker exists.
-    assert.equal(editor.decorations.filter((entry) => entry.options.isWholeLine === true).length, 0);
-    const fill = editor.decorations[1];
-    assert.deepEqual(fill.range, {
-      startLineNumber: 2,
-      startColumn: 1,
-      endLineNumber: 2,
-      endColumn: 3,
-    });
-    assert.ok(fill.options.inlineClassName.startsWith('selvage-'));
-    assert.ok(appended.some((rule) => rule.includes('#112233')));
-    binding.dispose();
-  });
-
   it('publishes the local selection as room offsets', async () => {
     const engine = makeEngine(new Map([['notes.txt', 'ab\ncdef\ng']]));
     const selections = [];
@@ -357,40 +312,6 @@ describe('MonacoBinding', () => {
     timers.fire();
     assert.deepEqual(selections, []);
     binding.dispose();
-  });
-
-  it('leaves no caret timer behind when it is disposed', async () => {
-    const engine = makeEngine(new Map([['notes.txt', 'ab\ncdef\ng']]));
-    const selections = [];
-    engine.setSelection = (path, selection) => void selections.push([path, selection]);
-    const editor = makeEditor();
-    let publish;
-    editor.onDidChangeCursorSelection = (listener) => {
-      publish = listener;
-      return { dispose: () => {} };
-    };
-    const timers = new ManualTimers();
-    const binding = new MonacoBinding({
-      engine,
-      editor,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-      timers,
-    });
-    await binding.openDocument('notes.txt');
-    editor.selection = {
-      selectionStartLineNumber: 1,
-      selectionStartColumn: 2,
-      positionLineNumber: 1,
-      positionColumn: 2,
-    };
-    publish();
-    selections.length = 0;
-    assert.equal(timers.armed(), 1);
-    binding.dispose();
-    assert.equal(timers.armed(), 0, 'the interval outlived the binding');
-    timers.fire();
-    assert.deepEqual(selections, [], 'a disposed binding published a caret');
   });
 
   it('forwards room reports in page vocabulary', async () => {

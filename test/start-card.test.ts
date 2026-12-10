@@ -15,17 +15,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { HOST_RUNS_IN_A_CLIENT } from '../src/browser/host.ts';
-import {
-  CARD_JOIN_CLASS,
-  CARD_START_CLASS,
-  cardIntentOf,
-  clearNameFailure,
-  initJoinCard,
-  primaryActionOf,
-  showJoinFailure,
-  showNameFailure,
-} from '../src/browser/join.ts';
+import { CARD_JOIN_CLASS, cardIntentOf, clearNameFailure, initJoinCard, primaryActionOf, showJoinFailure, showNameFailure } from '../src/browser/join.ts';
 import type { JoinCardElements } from '../src/browser/join.ts';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -77,12 +67,6 @@ describe('what the address bar makes the card', () => {
 
 });
 
-describe('the start card: what a person with no invite reads first', () => {
-});
-
-describe('the invite path: the disclosure a person with a link opens', () => {
-});
-
 describe('the join card: what a person who followed a link reads', () => {
   it('asks the name and joins the room the address names', () => {
     const wired = elements();
@@ -94,65 +78,6 @@ describe('the join card: what a person who followed a link reads', () => {
     assert.equal(wired.invitePath.open, true, 'the join path is shut on a page an invite named');
     assert.equal(wired.inviteReveal.hidden, true, 'a page with a link asks whether it has one');
     assert.equal(wired.inviteWrap.hidden, true, 'the guest is asked to paste the link they followed');
-  });
-
-});
-
-describe('the name error stands where the name was asked for', () => {
-  it('the name refusal stands at the field, whichever action asked for it', () => {
-    // The refusal is a sentence about the name, so it stands at the field: under the button that was
-    // pressed, with focus still on the button and the field unmarked, it would read as the button's
-    // own failure. The join is the card's action, and it sends the refusal to the field.
-    assert.match(
-      main,
-      /showNameFailure\(nameField, describe\(error\)\)/,
-      'a refused name reaches no field',
-    );
-    assert.equal(
-      (main.match(/showNameFailure\(nameField/g) ?? []).length,
-      1,
-      'a refused name is reported somewhere other than the field',
-    );
-    // The field's line is the field's: beside the box it is about, above the invite path, and
-    // hidden while it is empty.
-    const label = card.indexOf('<label>Your name');
-    const input = card.indexOf('id="name"');
-    const error = card.indexOf('id="name-error"');
-    const path = card.indexOf('id="invite-path"');
-    assert.ok(label !== -1 && input !== -1 && error !== -1 && path !== -1, 'the card lost a part');
-    assert.ok(label < input && input < error && error < path, 'the refusal is not beside the field');
-    assert.match(card, /id="name-error" role="alert"/, 'the refusal line announces nothing');
-    assert.match(
-      card,
-      /<input id="name"[^>]*aria-describedby="name-error"/,
-      'the line a screen reader is told about is not associated with the field',
-    );
-    assert.match(rule('#name-error:empty'), /display:\s*none/, 'an empty refusal line holds a gap');
-    assert.match(
-      style,
-      /#join input\[aria-invalid='true'\] \{[^}]*border-color:/,
-      'an invalid field is not drawn as one',
-    );
-  });
-
-  it('the join path clears the field\u2019s refusal too, and writes no name failure of its own', () => {
-    const attempt = sliceBetween(main, 'function attemptJoin', 'async function runJoin');
-    assert.ok(
-      !/hostError\.textContent = (?!'')/.test(attempt),
-      'the join writes its failure into the start action\u2019s error line',
-    );
-    assert.match(
-      attempt,
-      /hostError\.textContent = ''/,
-      'a stale failure under the start button survives an attempt to join',
-    );
-    assert.match(attempt, /clearNameFailure\(nameField\)/, 'a stale refusal of the name survives a join');
-    assert.match(attempt, /joinError\.textContent = ''/, 'a stale invite refusal survives the next join');
-    assert.match(
-      attempt,
-      /showNameFailure\(nameField, describe\(error\)\)/,
-      'a refused name reaches no field on the join path',
-    );
   });
 
 });

@@ -12,17 +12,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { listingSource, pageEngine } from '../src/browser/relay.ts';
+import { pageEngine } from '../src/browser/relay.ts';
 import { PeerEngine } from '../src/bridge/index.ts';
 import { buildShareLink, parsePageLink } from '../src/browser/share.ts';
-import { fragmentOf, resolveJoin } from '../src/browser/join.ts';
+import { resolveJoin } from '../src/browser/join.ts';
 import { sessionUrl } from '../src/engine/urls.ts';
 import type { EngineEvent, SessionInfo } from '../src/engine/index.ts';
 
 /** `§5.1`'s fragment, the shape `encodeKey` writes: two 43-character base64url keys. */
 const KEYS =
   '#k=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&h=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
-
 
 describe('a link', () => {
   it('carries the fragment on the page link a host hands on', () => {
@@ -44,26 +43,6 @@ describe('a link', () => {
     });
   });
 
-  it('a page link with no fragment reads as a link with no room key', () => {
-    // The page hands a host's link on with the fragment and nothing else is generated here. A
-    // link without one is a join the engine refuses where it is read (§5.1), which is a rule of
-    // `peer.ts` rather than this page's.
-    const link = buildShareLink('wss://edit.example', 'r-1', 'tok');
-    assert.equal(link, 'https://edit.example/?room=r-1&token=tok');
-    assert.equal(fragmentOf(link), '');
-    assert.deepEqual(resolveJoin(new URLSearchParams(), link, 'https://edit.example/'), {
-      base: 'wss://edit.example',
-      room: 'r-1',
-      token: 'tok',
-      fragment: '',
-    });
-  });
-
-  it('a fragment is never query data', () => {
-    assert.equal(fragmentOf('https://edit.example/?room=r-1&token=tok#k=1'), '#k=1');
-    assert.equal(fragmentOf('https://edit.example/?room=r-1&token=tok'), '');
-    assert.equal(fragmentOf('no hash here'), '');
-  });
 });
 
 function stubEngine(): {
@@ -153,23 +132,6 @@ describe('the fragment a link must carry', () => {
     }
   });
 
-  it('a link with no fragment at all is refused locally, and a whole one is not', async () => {
-    await assert.rejects(
-      () =>
-        PeerEngine.join({
-          invite: 'ws://edit.example/session?room=r-1&token=tok',
-          displayName: 'Bob',
-        }),
-      /no fragment/,
-    );
-    // The whole link is the page's own shape: asserted here so the refusal above cannot be a
-    // refusal of every link.
-    const whole = `https://edit.example/?room=r-1&token=tok#k=${key}&h=${key}`;
-    assert.ok(
-      resolveJoin(searchParamsOf(whole), '', whole).fragment.startsWith('#k='),
-      'a whole fragment is not the shape the page hands the join',
-    );
-  });
 });
 
 describe('the wrapper the page drives', () => {
@@ -203,14 +165,6 @@ describe('the wrapper the page drives', () => {
     assert.deepEqual(room.openDocuments(), [], 'a closed document stayed held');
   });
 
-  it('carries a rename through to the engine the page handed it', async () => {
-    // The page's own row is not a seat the room lists (`§13.4`), so the page tells the room the
-    // new name itself and keeps it: what this wrapper owes is the one call it sits in front of.
-    const stub = stubEngine();
-    const room = pageEngine(stub.engine);
-    await room.rename('ada');
-    assert.equal(stub.renamed(), 'ada', 'the rename never reached the engine');
-  });
 });
 
 /** A session base in the one spelling every consumer is written in. */

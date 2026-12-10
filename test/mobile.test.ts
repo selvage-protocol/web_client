@@ -12,7 +12,7 @@ import {
   appHeightFor,
   editorOptionsFor,
   watchTouchQuery,
-} from '../src/browser/mobile.ts';
+}  from '../src/browser/mobile.ts';
 
 describe('the editor a phone gets', () => {
   it('hands a pointer device the page’s own editor options', () => {

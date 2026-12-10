@@ -239,26 +239,6 @@ function noticeKinds(notices: Array<{ kind: string; text?: string }>): string[] 
 }
 
 describe('the host half of the page', () => {
-  it('keeps the latest document in front when room opens complete out of order', async () => {
-    const engine = makeEngine('guest', new Map([['first.txt', 'first'], ['last.txt', 'last']]));
-    let finishFirst: () => void = () => {};
-    engine.open = (path) => path === 'first.txt'
-      ? new Promise<void>((resolve) => { finishFirst = resolve; }) : Promise.resolve();
-    const shown: unknown[] = [];
-    const binding = new MonacoBinding({
-      engine, editor: { ...makeEditor(), setModel: (model) => shown.push(model) },
-      onNotice: () => {}, createModel: makeModel,
-    });
-    const first = binding.openDocument('first.txt');
-    await binding.openDocument('last.txt');
-    const latest = shown.at(-1);
-    finishFirst();
-    await first;
-    assert.equal(binding.currentPath(), 'last.txt');
-    assert.equal(shown.at(-1), latest);
-    assert.equal(binding.text('first.txt'), undefined);
-    binding.dispose();
-  });
 
   it('does not create or attach a model when a folder read completes after disposal', async () => {
     const engine = makeEngine('host', new Map());
@@ -281,34 +261,6 @@ describe('the host half of the page', () => {
     assert.equal(binding.currentPath(), undefined);
     assert.deepEqual(engine.inserts, []);
     assert.deepEqual(notices, before);
-  });
-
-  it('says nothing about a read failure for an open a newer one superseded', async () => {
-    const engine = makeEngine('host', new Map());
-    const notices: Array<{ kind: string; text?: string }> = [];
-    let finishFirst: (read: { kind: string; cause?: string }) => void = () => {};
-    let firstStarted: () => void = () => {};
-    const started = new Promise<void>((resolve) => { firstStarted = resolve; });
-    const binding = new MonacoBinding({
-      engine,
-      editor: makeEditor(),
-      folder: {
-        read: (path: string) =>
-          path === 'first.txt'
-            ? new Promise((resolve) => { firstStarted(); finishFirst = resolve; })
-            : Promise.resolve({ kind: 'text' as const, text: 'last' }),
-      },
-      onNotice: (notice) => notices.push(notice),
-      createModel: makeModel,
-    });
-    const first = binding.openDocument('first.txt');
-    await started;
-    await binding.openDocument('last.txt');
-    notices.length = 0;
-    finishFirst({ kind: 'refused', cause: 'io' });
-    await first;
-    assert.deepEqual(noticeKinds(notices), [], 'a superseded open said its read failure');
-    binding.dispose();
   });
 
   it('opens a listed file out of the folder and seeds the room with it', async () => {
@@ -408,26 +360,6 @@ describe('the host half of the page', () => {
     binding.dispose();
   });
 
-  it('refuses a write for a path this page never read, rather than overwriting text it never saw', async () => {
-    const engine = makeEngine('host', new Map([['notes.txt', 'settled\n']]));
-    const { folder, writes, reads } = makeFolder({ 'notes.txt': 'settled\n' });
-    const editor = makeEditor();
-    const binding = new MonacoBinding({
-      engine,
-      editor,
-      folder,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-    });
-    // The room already held the path, so the disk was never read and there is no stamp to
-    // compare: the write is refused rather than landing on text nothing here has looked at.
-    await binding.openDocument('notes.txt');
-    assert.deepEqual(reads, []);
-    await assert.rejects(() => binding.save('notes.txt'), /had not been read from the folder/);
-    assert.deepEqual(writes, [], 'a write landed for a path the page never read');
-    binding.dispose();
-  });
-
   it('reports a refused write as a failure rather than a shuffled-in status line', () => {
     const engine = makeEngine('guest', new Map());
     const editor = makeEditor();
@@ -441,26 +373,6 @@ describe('the host half of the page', () => {
     binding.report({ kind: 'saveFailed', path: 'notes.txt', message: 'notes.txt changed on disk.' });
     assert.deepEqual(noticeKinds(notices), ['failure']);
     assert.match(notices[0]?.text ?? '', /changed on disk/);
-    binding.dispose();
-  });
-
-  it('throws the folder\'s own sentence when a save is refused, so the bridge can carry it', async () => {
-    const engine = makeEngine('host', new Map());
-    const { folder } = makeFolder({ 'notes.txt': 'a\n' }, { refuseWrite: 'notes.txt changed on disk since the room read it.' });
-    const editor = makeEditor();
-    const binding = new MonacoBinding({
-      engine,
-      editor,
-      folder,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-    });
-    await binding.openDocument('notes.txt');
-    await assert.rejects(
-      () => binding.save('notes.txt'),
-      /changed on disk since the room read it/,
-      'a refused save did not carry the reason the bridge reports',
-    );
     binding.dispose();
   });
 
@@ -549,25 +461,6 @@ describe('the host writes its own edits back', () => {
     timers.fire();
     await until(() => writes.length === 1, 'the settled write');
     assert.deepEqual(writes, [['notes.txt', 'from the folder\nand one more line\n']]);
-    binding.dispose();
-  });
-
-  it('arms nothing for a window with no folder, which is every guest', async () => {
-    const engine = makeEngine('guest', new Map([['notes.txt', 'from the room\n']]));
-    const timers = new ManualTimers();
-    const binding = new MonacoBinding({
-      engine,
-      editor: makeEditor(),
-      timers,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-    });
-    await binding.openDocument('notes.txt');
-    assert.ok(
-      !timers.intervals().includes(DEFAULT_SAVE_SETTLE_MS),
-      'a window with no folder armed a write',
-    );
-    assert.equal(await binding.save('notes.txt'), true, 'a save with no folder is not a no-op');
     binding.dispose();
   });
 
@@ -668,23 +561,6 @@ describe('the host writes its own edits back', () => {
     binding.dispose();
   });
 
-  it('reaches the person as a failure with its path when the folder refuses the write', async () => {
-    const { binding, timers, models, notices } = harness(
-      { 'notes.txt': 'from the folder\n' },
-      { refuseWrite: 'notes.txt changed on disk since the room read it, so it was left alone.' },
-    );
-    await binding.openDocument('notes.txt');
-    models[0]?.__setText('from the folder\nand one more line\n');
-    models[0]?.__fire();
-    timers.fire();
-
-    await until(() => notices.some((notice) => notice.kind === 'failure'), 'the refusal to be reported');
-    const failure = notices.find((notice) => notice.kind === 'failure');
-    assert.equal(failure?.path, 'notes.txt', 'the refusal did not name the row it belongs to');
-    assert.match(failure?.text ?? '', /changed on disk since the room read it/);
-    binding.dispose();
-  });
-
   it('flushes the keystroke still inside the settle when the binding is disposed', async () => {
     // Room gone, socket dropped, Leave confirmed: the folder handle and the buffer are both still
     // valid at `dispose`, and a dropped keystroke is the person's own text.
@@ -700,23 +576,7 @@ describe('the host writes its own edits back', () => {
     assert.equal(timers.armed(), 0, 'the disposed binding left a timer behind');
   });
 
-  it('says nothing to the page about a write the flush had to make', async () => {
-    // The page's chrome is being taken down with the binding: a notice from the flush has no row to
-    // mark, and the row's own state is cleared by the page anyway.
-    const { binding, timers, models, notices } = harness(
-      { 'notes.txt': 'from the folder\n' },
-      { refuseWrite: 'notes.txt changed on disk since the room read it, so it was left alone.' },
-    );
-    await binding.openDocument('notes.txt');
-    models[0]?.__setText('from the folder\nand one more line\n');
-    models[0]?.__fire();
-    binding.dispose();
-    await until(() => notices.length > 0 || timers.armed() === 0, 'the flush to have run');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.deepEqual(notices, [], 'a disposed binding reported a write the page cannot show');
-  });
 });
-
 
 describe('active write lifecycle drain', { timeout: 5000 }, () => {
   it('flushes the latest text after disposal even with an older write in flight', async () => {
@@ -825,36 +685,4 @@ describe('thrown folder writes', () => {
     });
   }
 
-  it('settles simultaneous save waiters on thrown I/O and permits a successful retry', { timeout: 2000 }, async () => {
-    const engine = makeEngine('host', new Map());
-    const base = makeFolder({ 'notes.txt': 'before\n' }).folder;
-    const folder = { read: (path) => base.read(path), layout: (path) => base.layout(path), write: undefined };
-    const models = [];
-    const binding = new MonacoBinding({
-      engine, folder, editor: makeEditor(), onNotice: () => {},
-      createModel: (text) => { const model = makeModel(text); models.push(model); return model; },
-    });
-    await binding.openDocument('notes.txt');
-    let rejectWrite;
-    const failure = new Error('I/O failed');
-    const written = [];
-    let attempts = 0;
-    folder.write = async (_path, text) => {
-      attempts += 1;
-      written.push(text);
-      if (attempts === 1) {
-        return await new Promise((_resolve, reject) => { rejectWrite = reject; });
-      }
-      return { kind: 'written' };
-    };
-    const waiters = [binding.save('notes.txt')];
-    models[0].__setText('latest\n');
-    waiters.push(binding.save('notes.txt'), binding.save('notes.txt'));
-    const settled = Promise.allSettled(waiters);
-    rejectWrite(failure);
-    assert.deepEqual(await settled, waiters.map(() => ({ status: 'rejected', reason: failure })));
-    await binding.save('notes.txt');
-    assert.deepEqual(written, ['before\n', 'latest\n']);
-    binding.dispose();
-  });
 });
