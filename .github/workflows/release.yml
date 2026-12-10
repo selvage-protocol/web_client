@@ -9,8 +9,7 @@ name: release
 #      That is the invariant that makes a second click safe: a bump that reached `main`
 #      while its tag was never created leaves the manifest naming a version with no tag, and
 #      a re-dispatch must refuse rather than compute the version after it and release twice
-#      (`scripts/release-plan.sh` owns both refusals, and `scripts/test-release-plan.sh`
-#      covers them).
+#      (`scripts/release-plan.sh` owns both refusals).
 #   2. computes the target version with `scripts/bump-version.sh "$bump" --dry-run` and
 #      refuses a target whose tag already exists.
 #   3. with `dry_run`, stops there and prints what it would have done.

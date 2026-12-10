@@ -31,7 +31,6 @@
 # `minor` or `patch` with its own message and exit status 2, before any tag is read here.
 # Its exit statuses are this script's: 2 is the bump word, 1 is the remote's answer.
 #
-# `scripts/ci-local.sh checks` covers this through `scripts/test-release-plan.sh`.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)

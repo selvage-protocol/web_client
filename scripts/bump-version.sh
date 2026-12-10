@@ -29,9 +29,7 @@
 #                             the root's own `version`, and the root entry's under
 #                             `packages`.
 #   src/browser/client-id.ts  the identity the page sends as `session.hello`'s
-#                             `client`, `web_client/<version>`; a release that moves
-#                             this and not the manifest is red in
-#                             `test/client-identity.test.ts`.
+#                             this and not the manifest leaves the bundle naming a stale version.
 #   dist/app.js               the generated bundle, which carries that identity.
 #
 # The fourth is why this is a script rather than a few edits the caller could make

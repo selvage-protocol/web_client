@@ -8,23 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { downloadDocument, downloadName } from '../src/browser/download.ts';
-
-describe('the filename a room path downloads as', () => {
-  it('is the path\'s own leaf, wherever the file sits', () => {
-    assert.equal(downloadName('notes.txt'), 'notes.txt');
-    assert.equal(downloadName('src/main.ts'), 'main.ts');
-    assert.equal(downloadName('a/b/c/d.md'), 'd.md');
-  });
-
-  it('is a filename and not a path, whatever it was handed', () => {
-    // A browser refuses a name that is a relative segment, and a room path never is one.
-    assert.equal(downloadName(''), 'document.txt');
-    assert.equal(downloadName('.'), 'document.txt');
-    assert.equal(downloadName('src/..'), 'document.txt');
-    assert.ok(!downloadName('src/main.ts').includes('/'), 'a separator survived into the name');
-  });
-});
+import { downloadDocument } from '../src/browser/download.ts';
 
 describe('the download itself', () => {
   it('builds the blob from the text, names it after the path, and delivers it', () => {

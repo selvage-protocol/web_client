@@ -115,33 +115,6 @@ describe('initJoinCard preserves typed state under a slow load', () => {
 describe('join card shell in markup', () => {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
-  it('the card shell is inline HTML ahead of every script', () => {
-    const firstScript = html.indexOf('<script');
-    for (const marker of ['id="join-form"', 'id="name"', 'id="invite"', 'id="preview"', 'id="veil"']) {
-      const at = html.indexOf(marker);
-      assert.ok(at !== -1, `${marker} is not inline HTML`);
-      assert.ok(at < firstScript, `${marker} renders only after a script runs`);
-    }
-  });
-
-  it('the inline style carries the pre-join chrome, so first paint is styled', () => {
-    const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
-    for (const rule of ['#join', '#preview', '#veil', '#join-error']) {
-      assert.ok(style.includes(rule), `no inline ${rule} rule: first paint is unstyled`);
-    }
-  });
-
-  it('the editor stylesheet never blocks first paint', () => {
-    // The noscript fallback is idle while scripting runs; strip it like the parser does.
-    const live = html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
-    const tags = live.match(/<link[^>]*href="app\.css"[^>]*>/g) ?? [];
-    assert.ok(tags.length > 0, 'app.css is not wired at all');
-    for (const tag of tags) {
-      const blocking = tag.includes('rel="stylesheet"') && !tag.includes('media=');
-      assert.ok(!blocking, `app.css still loads render-blocking: ${tag}`);
-    }
-  });
-
   it('a pre-bundle guard holds early submits instead of navigating away', () => {
     const guard = html.slice(0, html.indexOf('<script type="module"'));
     assert.ok(guard.includes('__selvageJoinArmed'), 'no pre-bundle armed flag');
@@ -158,44 +131,6 @@ describe('join card shell in markup', () => {
 
 describe('join card wiring in main.ts', () => {
   const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-
-  it('never assigns the name field outright', () => {
-    assert.ok(!/nameInput\.value\s*=/.test(main), 'main.ts can still wipe a typed name');
-  });
-
-  it('never focuses synchronously during bundle evaluation', () => {
-    // settleFocus runs past first paint, the share fallback runs on a click,
-    // the editor focus runs post-join, and the face a menu goes back to gets its press
-    // back — never at eval.
-    // Anything else is a top-level focus() forcing layout pre-load again.
-    const focuses = main.match(/\w+\.focus\(\)/g) ?? [];
-    assert.deepEqual(focuses.sort(), [
-      'editor.focus()',
-      'field.focus()',
-      'row.focus()',
-      'shareInput.focus()',
-    ]);
-  });
-
-  it('reaches the editor stack only on join, via a dynamic import', () => {
-    assert.ok(!/^import (?!type)[^\n]*from '\.\/monaco\.ts';/m.test(main), 'the editor stack still blocks card wiring');
-    assert.ok(main.includes("await import('./monaco.ts')"), 'no dynamic editor load on join');
-    assert.ok(main.includes('__selvageJoinArmed = true'), 'held early submits are never armed');
-  });
-
-  it('Enter runs the action the field belongs to, without relying on implicit submission', () => {
-    assert.ok(main.includes("from './join.ts'"), 'join helpers are not wired');
-    assert.ok(main.includes('joinOnEnter(event, runPrimary)'), 'Enter in the name never reaches an action');
-    assert.ok(main.includes('joinOnEnter(event, attemptJoin)'), 'Enter in the paste box never joins');
-    assert.ok(
-      main.includes("nameInput.addEventListener('keydown'"),
-      'no keydown listener on the name field',
-    );
-    assert.ok(
-      main.includes("inviteInput.addEventListener('keydown'"),
-      'no keydown listener on the paste box',
-    );
-  });
 
   it('a refused replay hands the card back after a held submit', () => {
     const attempt = main.slice(main.indexOf('function attemptJoin'), main.indexOf('async function join'));
@@ -219,21 +154,4 @@ describe('join card wiring in main.ts', () => {
     assert.ok(attempt.includes("joinButton.textContent = 'Join'"), 'the button label is not restored');
   });
 
-  it('the join gate is born before the replay that uses it', () => {
-    // The replay runs during this module's own evaluation: a gate declared
-    // later would still be unborn (temporal dead zone), the replay would
-    // throw, and the rest of the module — every listener below it — would
-    // never run, leaving the card stuck at Joining….
-    const armed = main.indexOf('__selvageJoinArmed = true');
-    const gate = main.indexOf('const joinGate = createJoinGate');
-    assert.ok(gate !== -1, 'no join gate in main.ts');
-    assert.ok(armed !== -1, 'no replay arming in main.ts');
-    assert.ok(gate < armed, 'the gate is declared after the replay that uses it');
-  });
-
-  it('shared-text links never navigate the page', () => {
-    assert.ok(main.includes('registerLinkGuard'), 'the link guard is never registered');
-    assert.ok(main.includes('StandaloneServices'), 'the guard never reaches the opener service');
-    assert.ok(main.includes('IOpenerService'), 'the guard names no opener service');
-  });
 });

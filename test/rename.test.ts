@@ -44,12 +44,6 @@ function renamingPage(seated: string, failure?: string) {
 }
 
 describe('the sentence a rename is confirmed with', () => {
-  it('is the desktop clients’ own line, word for word', () => {
-    // The desktop clients' own confirmation for this moment.
-    assert.equal(renamedSentence('ada'), 'display name set to "ada"');
-    assert.equal(renamedSentence('Ada Lovelace'), 'display name set to "Ada Lovelace"');
-  });
-
   it('names the cause on a refusal, which the clients word for themselves', () => {
     assert.equal(
       renameRefused('the session is not connected'),

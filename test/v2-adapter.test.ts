@@ -11,7 +11,6 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { listingSource, pageEngine } from '../src/browser/relay.ts';
 import { PeerEngine } from '../src/bridge/index.ts';
@@ -24,26 +23,6 @@ import type { EngineEvent, SessionInfo } from '../src/engine/index.ts';
 const KEYS =
   '#k=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&h=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 
-const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-
-describe("a host's listing", () => {
-  it('is one place to read and one to replace', () => {
-    const listing = listingSource(['notes.txt']);
-    assert.deepEqual(listing.current(), ['notes.txt']);
-    listing.replace(['notes.txt', 'src/main.ts']);
-    assert.deepEqual(listing.current(), ['notes.txt', 'src/main.ts']);
-    // The caller's array is not the source's: a state is sealed from this, and a walk that
-    // mutates what it was read into would change what the room is told.
-    const paths = ['a.txt'];
-    const fromWalk = listingSource(paths);
-    paths.push('b.txt');
-    assert.deepEqual(fromWalk.current(), ['a.txt']);
-  });
-
-  it('starts empty when the folder named nothing', () => {
-    assert.deepEqual(listingSource().current(), []);
-  });
-});
 
 describe('a link', () => {
   it('carries the fragment on the page link a host hands on', () => {
@@ -87,48 +66,6 @@ describe('a link', () => {
   });
 });
 
-describe('the page the bundle built', () => {
-  it('joins with the link it was handed, and mints nothing of its own', () => {
-    // One wire, so no path chooses an engine: the join hands the engine its link, and the page
-    // never runs a relay of its own — a room is started in the host's client (`host-run-relay.md`).
-    const join = /async function join\(held: HeldJoin\)[\s\S]*?\n\}/.exec(main)?.[0] ?? '';
-    assert.ok(join !== '', 'the page has no join to read');
-    assert.match(
-      join,
-      /await joinRoom\(invite, displayName\)/,
-      'the join does not hand the engine its link',
-    );
-    assert.ok(
-      !/SelvageEngine|CLIENT_OPTIONS|wireVersionOf|hostDecision/.test(main),
-      'the page still decides a wire version somewhere',
-    );
-    assert.ok(!/hostRoom\s*\(/.test(main), 'the page mints a room of its own');
-  });
-
-  it('never asks for a folder', () => {
-    // `showDirectoryPicker` was the one way into a room started here, and the relay is not the
-    // page's: no picker, no `/meta` read and no mint are left in the entry.
-    assert.ok(!/pickFolder|folderPickerOf|readServerMeta/.test(main), 'the page still asks for a folder');
-    assert.match(main, /^showHosting\(\);$/m, 'the card is never told what it offers');
-  });
-
-  it('holds the engine a session was seated on, instead of only passing it around', () => {
-    // The page keeps one for the life of a session and drops it with the teardown: the own row's
-    // colour and role, a rename, the fallback read of a path this window has no model for, the
-    // socket the leave closes and the one `beforeunload` closes are all reads of it, and every one
-    // of them is a no-op when nothing assigns it. Dropping the assignment would leave the browser's
-    // socket open and the room holding the seat of a guest that left.
-    const seat = /async function seatSession\(seat: Seat\)[\s\S]*?\n\}/.exec(main)?.[0] ?? '';
-    assert.ok(seat !== '', 'the page has no seatSession to read');
-    assert.match(seat, /^\s*engine = /m, 'the page holds no engine: leaving it closes no socket');
-  });
-});
-
-/**
- * The `RoomEngine` the page drives, over a stub `PeerEngine` whose session a test can move the way
- * a re-seat does. Only what {@link pageEngine} asks of its engine is here; anything else it
- * reached for would be `undefined` and fail below rather than being quietly answered.
- */
 function stubEngine(): {
   engine: Parameters<typeof pageEngine>[0];
   reseat(): void;

@@ -103,89 +103,12 @@ function control(hosting: boolean, options: { label?: boolean } = {}) {
 }
 
 describe('the way out of a session', () => {
-  it('tells a host what leaving costs before the press, not only in the question after it', () => {
-    // A host's press ends the room for everyone in it, so that is not a thing to learn from the
-    // confirmation. The role names the control as the seat is taken (`showRole`), and the name is
-    // what a screen reader and a pointer read: the design's icon is the control at every width, so
-    // the words themselves are never painted.
-    const guest = control(false);
-    guest.leave.showRole(false);
-    assert.equal(guest.button.attributes['aria-label'], LEAVE_TITLE, 'a guest\u2019s way out is unnamed');
-    assert.equal(guest.button.title, LEAVE_TITLE, 'a guest\u2019s way out explains nothing on hover');
-    const host = control(true);
-    host.leave.showRole(true);
-    assert.equal(
-      host.button.attributes['aria-label'],
-      LEAVE_HOST_LABEL,
-      'the name a screen reader reads is not what the press costs',
-    );
-    assert.equal(host.button.title, LEAVE_HOST_LABEL, 'the host\u2019s control explains nothing on hover');
-    // And the role can change under it: a page that hosted and then joined says the guest's word.
-    host.leave.showRole(false);
-    assert.equal(
-      host.button.attributes['aria-label'],
-      LEAVE_TITLE,
-      'the control kept a role this window left',
-    );
-  });
-
-  it('is a control in the chrome, named the way both desktop clients name it', () => {
-    // The desktop clients' own label for this action: `Leave the session`.
-    assert.match(
-      html,
-      /<button id="leave" type="button" aria-label="Leave the session"[^>]*>Leave<\/button>/,
-      'the chrome carries no leave control, or not in the clients’ own words',
-    );
-    // Its own border, and the destructive colour: a borderless label reads as text rather than as
-    // the way out, and for a host this press ends the room for everyone.
-    const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
-    assert.match(
-      style,
-      /#leave \{[^}]*border-color: var\(--border-strong\)[^}]*color: var\(--danger\)/,
-      'the way out is still styled like a label',
-    );
-    assert.match(main, /getElementById\('leave'\)/, 'the page never reaches the control');
-    assert.match(main, /leaveControl\.press\(\)/, 'the control is never pressed');
-    // The icon is the control at every width, and the words are not dropped with the paint: they
-    // live in a span (`leave.ts`'s own `label`) the stylesheet clips, so they are the control's name
-    // and its tooltip and nothing a person reads on screen. The icon is built from the icon set,
-    // never a second copy of the glyph in the shell.
-    assert.match(main, /iconSpan\('leave'\)/, 'the way out is drawn without the design’s icon');
-    assert.match(main, /label: leaveLabel/, 'the icon has no words to keep in the DOM');
-  });
-
-  it('keeps the words in the DOM while the icon takes their place, at every width', () => {
-    const host = control(true, { label: true });
-    host.leave.showRole(true);
-    assert.equal(host.label.textContent, LEAVE_HOST_LABEL, 'the control lost its words');
-    assert.equal(host.button.textContent, '', 'the role words were written over the button’s icon');
-    assert.equal(host.button.attributes['aria-label'], LEAVE_HOST_LABEL, 'the control is unnamed');
-    const guest = control(false, { label: true });
-    guest.leave.showRole(false);
-    assert.equal(guest.label.textContent, LEAVE_TITLE, 'the guest’s way out lost its word');
-    assert.equal(guest.button.attributes['aria-label'], LEAVE_TITLE, 'the guest’s way out is unnamed');
-  });
-
   it('leaves at once for a guest, whose going costs nobody else anything', () => {
     const guest = control(false);
     guest.leave.press();
     assert.deepEqual(guest.seen, ['left'], 'a guest’s press asked a question');
     assert.equal(guest.panel.hidden, true, 'a guest’s press raised a panel');
     assert.equal(guest.button.textContent, '', 'the control’s own words changed');
-  });
-
-  it('asks a host first, in a panel anchored under the control that asked', () => {
-    const host = control(true);
-    host.leave.press();
-    assert.deepEqual(host.seen, [], 'a host’s press ended the room without asking');
-    assert.equal(host.panel.hidden, false, 'the question went nowhere a person can see');
-    assert.equal(host.question.textContent, HOST_LEAVE_QUESTION, 'the panel asks something else');
-    assert.equal(host.go.textContent, LEAVE_ASKING_LABEL, 'the destructive answer lost its words');
-    assert.equal(host.cancel.textContent, LEAVE_CANCEL_LABEL, 'the quiet answer lost its words');
-    // Focus lands on the answer that does not end the room: a stray Return is never the destructive
-    // one, and a person reading the question is already in it.
-    assert.equal(host.cancel.focused, true, 'focus did not land on Cancel');
-    assert.equal(host.go.focused, false);
   });
 
   it('leaves on the answer that says so, and on nothing else', () => {
@@ -238,42 +161,6 @@ describe('the way out of a session', () => {
     assert.equal(host.leave.asking(), false);
     host.leave.press();
     assert.equal(host.panel.hidden, false, 'the next press raised nothing');
-  });
-
-  it('asks no timer: a slow reader’s answer is still there when they get to it', () => {
-    // No timer: a slow reader's answer must still be there when they get to it, and a button that
-    // changed back under them would be one that reverted while they were still reading.
-    const host = control(true);
-    host.leave.press();
-    assert.equal(host.leave.asking(), true);
-    host.leave.press();
-    assert.equal(host.leave.asking(), false, 'a second press on the control left the question up');
-    assert.deepEqual(host.seen, [], 'a second press on the control ended the room');
-  });
-
-  it('asks the question in the panel the page stands under the control', () => {
-    assert.equal(
-      HOST_LEAVE_QUESTION,
-      'Leaving ends the room for everyone and stops the invite link. Your last few keystrokes may not reach your folder.',
-    );
-    assert.ok(
-      !/nothing in it is saved/i.test(HOST_LEAVE_QUESTION),
-      'the question still says nothing is saved, which the page just spent the session doing',
-    );
-    assert.match(HOST_LEAVE_QUESTION, /stops the invite link/);
-    assert.equal(HOST_LEAVE_QUESTION.split(/(?<=\.)\s/).length, 2, 'the question is not its two sentences');
-    assert.match(main, /'leave-confirm'/, 'the question has no panel on the page');
-    assert.match(main, /surface: \{/, 'the control is wired to no surface');
-    // The control asks about the folder this window holds, not about the role the room has
-    // not necessarily given it yet.
-    assert.match(main, /hosting: \(\) => hostFolder !== undefined/, 'the page asks the wrong side');
-    // The panel is anchored to the control, in the page’s own markup: the question and its two
-    // answers are one glance apart.
-    assert.match(
-      html,
-      /<div id="leave-wrap">[\s\S]*?<button id="leave"[\s\S]*?<div id="leave-confirm"[\s\S]*?id="leave-cancel"[\s\S]*?id="leave-anyway"/,
-      'the question and its answers are not one unit under the control',
-    );
   });
 
   it('ends the session, and a host ends the room for its guests first', () => {

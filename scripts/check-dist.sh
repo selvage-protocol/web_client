@@ -19,8 +19,6 @@
 # encoder's choices (compression level, chunk order) and, measurably, the resampler:
 # a differently versioned renderer can change the pixels of the 180px touch icon while
 # the picture stays the same, which is why the icon bytes are not compared.
-# `test/identity.test.ts` is where the icons' bytes are pinned, against a render by the
-# machine it runs on, and it needs the `site` checkout beside this one.
 #
 # The verdict goes out as a GitHub annotation when `GITHUB_ACTIONS` is set, because a
 # job's transcript is not readable from the API without a signed-in session.

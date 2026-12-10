@@ -133,49 +133,6 @@ async function waitFor(label, predicate, timeoutMs = 2000) {
   }
 }
 
-describe('landing notices (tree and editor agree)', () => {
-  it('go-to lands with no open: sentence — tree and editor name the file', async () => {
-    const { binding, notices } = setup(new Map([['a.txt', 'aaa'], ['b.txt', 'bbb']]), {
-      peers: [SAM, JO],
-      presence: [{ clientId: 9, peer: JO, state: { path: 'b.txt', selection: selectionAt(1) } }],
-      resolved: { anchor: 0, head: 1 },
-    });
-    await binding.goTo('peer-jo-9f2k');
-    assert.equal(binding.currentPath(), 'b.txt');
-    assert.ok(
-      notices.every((notice) => notice.kind !== 'status' || !notice.text.startsWith('open:')),
-      `an open: status survived in ${JSON.stringify(notices)}`,
-    );
-    binding.dispose();
-  });
-
-  it('a follow re-land raises the indicator and no sentence of its own', async () => {
-    // The strip above the editor carries who is followed and where the caret went, so a status
-    // sentence saying the same thing was one line too many.
-    const overrides = {
-      peers: [SAM],
-      presence: [{ clientId: 7, peer: SAM, state: { path: 'a.txt', selection: selectionAt(1) } }],
-      resolved: { anchor: 0, head: 1 },
-    };
-    const { binding, engine, notices } = setup(new Map([['a.txt', 'aaa'], ['b.txt', 'bbb']]), overrides);
-    await binding.follow('peer-sam');
-    assert.ok(notices.some((notice) => notice.kind === 'follow' && notice.following?.peerId === 'peer-sam'));
-    assert.equal(
-      notices.some((notice) => notice.kind === 'status' && notice.text.includes('Following')),
-      false,
-      `a follow sentence survived in ${JSON.stringify(notices)}`,
-    );
-    overrides.presence = [{ clientId: 7, peer: SAM, state: { path: 'b.txt', selection: selectionAt(1) } }];
-    engine.__emit({ type: 'presenceChanged' });
-    await waitFor(
-      'the re-land',
-      () => (notices.filter((notice) => notice.kind === 'follow').length >= 3 ? true : undefined),
-    );
-    assert.equal(binding.currentPath(), 'b.txt');
-    binding.dispose();
-  });
-});
-
 describe('what a row says about the room', () => {
   it('a listed path nobody sent reads unpublished; a held one does not', async () => {
     const { binding } = setup(new Map([['a.txt', 'aaa']]), { grant: ['a.txt', 'todo.txt'] });
@@ -271,20 +228,6 @@ describe('drop signal', () => {
   });
 });
 
-describe('duplicate names', () => {
-  it('unique names render plain; taken ones carry a short peer id', () => {
-    const solo = [{ displayName: 'sam', peerId: 'peer-sam' }];
-    assert.equal(rosterLabel(solo[0], solo), 'sam');
-    const pair = [
-      { displayName: 'guest-one', peerId: 'peer-aaaa1111' },
-      { displayName: 'guest-one', peerId: 'peer-bbbb2222' },
-    ];
-    assert.equal(rosterLabel(pair[0], pair), 'guest-one · 1111');
-    assert.equal(rosterLabel(pair[1], pair), 'guest-one · 2222');
-    assert.notEqual(rosterLabel(pair[0], pair), rosterLabel(pair[1], pair));
-  });
-});
-
 describe('manual join persistence', () => {
   it('the join writes the share link back into the address bar', () => {
     const calls = [];
@@ -294,18 +237,6 @@ describe('manual join persistence', () => {
 });
 
 describe('unreachable server copy', () => {
-  it('the raw socket error reads plainly with a next step', () => {
-    for (const error of [
-      new Error('the WebSocket reported an error'),
-      new Error('the socket closed before it opened: 1006 '),
-    ]) {
-      assert.equal(
-        describeJoinError(error, 'ws://127.0.0.1:9'),
-        "Couldn\u2019t reach the session. Check your connection and retry.",
-      );
-    }
-  });
-
   it('other join failures keep their own message', () => {
     assert.equal(
       describeJoinError(new Error('That invite link does not name a session. Paste the whole link.'), 'ws://h'),

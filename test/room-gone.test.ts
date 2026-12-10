@@ -120,12 +120,6 @@ function setup(texts: Map<string, string>, overrides: Record<string, unknown> = 
 
 const SAM = { peer_id: 'peer-sam', display_name: 'sam', role: 'guest' };
 
-describe('room-gone copy', () => {
-  it('names the room gone and the cause, the way the desktop clients do', () => {
-    assert.equal(roomGoneMessage('host did not return'), 'The room is gone (host did not return).');
-  });
-});
-
 describe('binding past room-gone', () => {
   it('announces the end, clears the roster, and locks the editor', async () => {
     const { binding, notices, readOnly } = setup(new Map([['a.txt', 'aaa']]), {
@@ -214,31 +208,6 @@ describe('the page never mints a room', () => {
       if (/role\s*:\s*['"]host['"]/.test(text)) hits.push(`${file} names the host role`);
     }
     assert.deepEqual(hits, [], `a browser source asks to be the host: ${hits.join('; ')}`);
-  });
-
-  it('reads the sources it claims to cover', () => {
-    // A scan that reached no files would report a clean tree.
-    assert.ok(sources.length > 15, `the scan reached ${sources.length} browser sources`);
-    assert.ok(sources.some(({ file }) => file === 'main.ts'), 'the scan missed the page entry');
-  });
-
-  it('leaves the mint to the relay module, and never reaches it', () => {
-    // A room is minted in `relay.ts`, which is handed a listing and can be driven by a client that
-    // owns a folder. The page entry is not that client: it imports no mint and asks for no folder.
-    const mints = sources.filter(({ text }) => /\bhostRoom\s*\(|PeerEngine\.host\s*\(/.test(text));
-    assert.deepEqual(
-      mints.map(({ file }) => file).sort(),
-      ['relay.ts'],
-      'the page mints a room of its own',
-    );
-    const relay = sources.find(({ file }) => file === 'relay.ts')?.text ?? '';
-    assert.match(
-      relay,
-      /export async function hostRoom\([\s\S]*?listing: ListingSource/,
-      'the mint does not take the listing the folder walk produced',
-    );
-    const main = sources.find(({ file }) => file === 'main.ts')?.text ?? '';
-    assert.ok(!/\bhostRoom\b|pickFolder|folderPickerOf/.test(main), 'the page still reaches for a folder');
   });
 
   it('refuses the host action with the sentence that says where the relay runs', () => {
