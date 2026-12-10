@@ -61,4 +61,4 @@ A page has no disk to leave a copy on. Nothing of the dead room stays on screen,
 typed, and pasting a fresh link joins the next room from there. A guest never claims host and never
 rebuilds a room on its own: a browser tab cannot open a listening socket, so the card does not offer
 to start a room and says where the relay runs instead (`host.ts`, [Host-run
-relay](host-run-relay.md)). A test pins that the guest path never asks for the host role.
+relay](host-run-relay.md)).

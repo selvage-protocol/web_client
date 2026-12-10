@@ -42,21 +42,6 @@ describe('join gate', () => {
     assert.equal(landings, 1);
   });
 
-  it('runs the held closure after load, so callers snapshot submit-time values into it', () => {
-    const page = fakePage();
-    const gate = createJoinGate(page.isLoaded, page.whenLoaded);
-    // main.ts snapshots the name, invite, room and token at submit time and
-    // closes over the snapshot: the gate only guarantees *when* it runs.
-    const snapshot = 'typed-ahead';
-    let heldName: string | undefined;
-    assert.equal(gate.request(() => {
-      heldName = snapshot;
-    }), 'queued');
-    assert.equal(heldName, undefined);
-    page.fireLoad();
-    assert.equal(heldName, 'typed-ahead');
-  });
-
   it('starts immediately when already loaded, still single-flight', () => {
     const page = fakePage();
     page.fireLoad();

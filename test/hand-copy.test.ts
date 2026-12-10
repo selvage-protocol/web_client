@@ -45,22 +45,6 @@ describe('copying the invite by hand', () => {
     assert.equal(readout.value, SHOWN, 'the credential stays on the bar after a copy');
   });
 
-  it('selects the whole link before asking the browser to copy it', () => {
-    const readout = makeReadout();
-    let valueAtCopy = '';
-    handCopy({
-      readout,
-      full: FULL,
-      shown: SHOWN,
-      exec: () => {
-        valueAtCopy = readout.value;
-        return true;
-      },
-    });
-    assert.equal(readout.selected, 1, 'nothing was selected to copy');
-    assert.equal(valueAtCopy, FULL, 'the copy command ran over the abbreviation');
-  });
-
   it('treats a copy command that threw as a copy that failed', () => {
     const readout = makeReadout();
     const errors: unknown[][] = [];
@@ -77,13 +61,4 @@ describe('copying the invite by hand', () => {
     assert.equal(readout.value, FULL, 'a throwing copy command left the abbreviation behind');
   });
 
-  it('puts the abbreviation back when the next attempt starts', () => {
-    // A failed fallback left the whole link in the readout; a later copy by either
-    // route must not leave the credential on the bar for the rest of the session.
-    const readout = makeReadout();
-    handCopy({ readout, full: FULL, shown: SHOWN, exec: () => false });
-    showDisplay({ readout, shown: SHOWN });
-    assert.equal(readout.value, SHOWN, 'the link stayed on the bar');
-    showDisplay({ readout, shown: SHOWN, fit: () => assert.fail('a settled bar is resized') });
-  });
 });

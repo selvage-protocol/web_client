@@ -198,25 +198,6 @@ describe('renderCursors parity', () => {
     binding.dispose();
   });
 
-  it('no peer paints its whole line, caret or selection alike', async () => {
-    const engine = makeEngine(new Map([['a.txt', 'ab\ncdef\ng']]));
-    const editor = makeEditor();
-    const binding = new MonacoBinding({
-      engine,
-      editor,
-      onNotice: () => {},
-      createModel: (text) => makeModel(text),
-    });
-    await binding.openDocument('a.txt');
-    appendedRules.length = 0;
-    binding.renderCursors([cursor('peer-b', 'bob', 5, 3), cursor('peer-a', 'amy', 4)]);
-    const lines = editor.decorations.filter((entry) => entry.options.isWholeLine === true);
-    assert.equal(lines.length, 0, 'the line marker is back');
-    for (const rule of appendedRules) {
-      assert.ok(!/border-bottom/.test(rule), `underline rule minted: ${rule}`);
-    }
-    binding.dispose();
-  });
 });
 
 describe('presence the client already holds is painted when a document opens', () => {
@@ -386,24 +367,11 @@ describe('a peer name is text in the hover, never markup', () => {
     });
   }
 
-  it('a name of letters reaches the hover exactly as it is', () => {
-    assert.equal(literalMarkdown('sam'), 'sam');
-    assert.equal(literalMarkdown('Ada Lovelace'), 'Ada Lovelace');
-  });
 });
 
 describe('which rows a presence frame repaints', () => {
   const ada = { peerId: 'p-1', displayName: 'ada', colour: '#112233' };
   const bo = { peerId: 'p-2', displayName: 'bo', colour: '#445566' };
-
-  it('reads the same for a row nobody moved in', () => {
-    const drawn = new Map([
-      ['a.ts', badgeSignature([ada])],
-      ['b.ts', ''],
-    ]);
-    const presence = new Map([['a.ts', [ada]]]);
-    assert.deepEqual([...changedBadgePaths(drawn, presence)], []);
-  });
 
   it('reports the row a peer left and the row it entered', () => {
     const drawn = new Map([

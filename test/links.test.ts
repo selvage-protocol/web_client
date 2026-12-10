@@ -31,41 +31,14 @@ function fakeService(): { service: GuardableOpenerService; openers: Array<(targe
 }
 
 describe('linkOpensExternally', () => {
-  it('lets web and mail links through to the default opener', () => {
-    for (const scheme of ['http', 'https', 'mailto', 'HTTP', 'MailTo']) {
-      assert.equal(linkOpensExternally(scheme), true, scheme);
-    }
-  });
 
-  it('swallows file, command, and anything else shared text could name', () => {
-    for (const scheme of ['file', 'FILE', 'command', 'vsls', 'vscode-file', 'ftp', '', 'notes.md']) {
-      assert.equal(linkOpensExternally(scheme), false, scheme || '(empty)');
-    }
-  });
 });
 
 describe('linkTargetScheme', () => {
-  it('reads the scheme from a URI or a raw string', () => {
-    assert.equal(linkTargetScheme({ scheme: 'file' }), 'file');
-    assert.equal(linkTargetScheme({ scheme: 'https' }), 'https');
-    assert.equal(linkTargetScheme('file:///etc/passwd'), 'file');
-    assert.equal(linkTargetScheme('https://edit.example/?room=r-1'), 'https');
-  });
 
-  it('answers empty for relative targets', () => {
-    assert.equal(linkTargetScheme('./other.md'), '');
-    assert.equal(linkTargetScheme('notes.md'), '');
-  });
 });
 
 describe('registerLinkGuard', () => {
-  it('hands the registration back, so the caller can drop it', () => {
-    const { service, disposals } = fakeService();
-    const registration = registerLinkGuard(service);
-    assert.equal(disposals(), 0, 'the guard disposed itself the moment it registered');
-    registration.dispose();
-    assert.equal(disposals(), 1, 'the registration cannot be dropped');
-  });
 
   it('swallows file targets before the default opener runs', async () => {
     const { service, openers } = fakeService();

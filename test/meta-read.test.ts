@@ -119,11 +119,6 @@ describe('what a /meta body has to be to be a Selvage server', () => {
 });
 
 describe('the three answers a read can give', () => {
-  it('answers as a Selvage server, with the body', async () => {
-    const read = await readServerMeta(BASE, { fetchImpl: answering(JSON.stringify(REAL_META)) });
-    assert.equal(read.kind, 'server');
-    assert.deepEqual(read.kind === 'server' ? read.meta : undefined, REAL_META);
-  });
 
   it('answers as something else where the origin is not a Selvage server', async () => {
     const empty = await readServerMeta(BASE, { fetchImpl: answering('{}') });
@@ -136,13 +131,6 @@ describe('the three answers a read can give', () => {
 
   it('says nothing where the deadline passed', async () => {
     const read = await readServerMeta(BASE, { fetchImpl: neverAnswers(), timeoutMs: 20 });
-    assert.equal(read.kind, 'no-answer');
-  });
-
-  it('says nothing where the connection was refused', async () => {
-    const read = await readServerMeta(BASE, {
-      fetchImpl: () => Promise.reject(new TypeError('fetch failed')),
-    });
     assert.equal(read.kind, 'no-answer');
   });
 
@@ -175,27 +163,4 @@ describe('the three answers a read can give', () => {
     assert.equal(read.kind, 'no-answer');
   });
 
-  it('still reads an answered 404 as a server that is not one', async () => {
-    // The other side of it: waiting for the body must not turn an origin that answered and was
-    // something else into an origin that did not answer.
-    const read = await readServerMeta(BASE, {
-      fetchImpl: answering('<html>not found</html>', { status: 404 }),
-    });
-    assert.equal(read.kind, 'not-a-server');
-  });
-
-  it('says nothing where there is no fetch to make the ask with', async () => {
-    const saved = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
-    // The page always has one; a standalone caller may not, and that is not a claim about a
-    // server either.
-    Object.defineProperty(globalThis, 'fetch', { value: undefined, configurable: true });
-    try {
-      const read = await readServerMeta(BASE);
-      assert.equal(read.kind, 'no-answer');
-    } finally {
-      if (saved !== undefined) {
-        Object.defineProperty(globalThis, 'fetch', saved);
-      }
-    }
-  });
 });

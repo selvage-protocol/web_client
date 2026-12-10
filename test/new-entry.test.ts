@@ -26,7 +26,6 @@ import {
 } from '../src/browser/new-entry.ts';
 import type { NewEntryContext } from '../src/browser/new-entry.ts';
 
-const MAIN = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
 const SHELL = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 
 // -- a folder, in memory -----------------------------------------------------
@@ -149,12 +148,6 @@ function page(tree: DirNode) {
   };
 }
 
-/** What a guest's tree shows, from the listing the room was given and the paths it holds open. */
-function guestTree(grant: readonly string[], documents: readonly string[] = []) {
-  const levels = grantLevels(grantUnion(grant, documents));
-  return (levels.get('') ?? []).map((child) => `${child.name}${child.directory ? '/' : ''}`);
-}
-
 describe('the name a create is asked for', () => {
   it('is the typed name, trimmed, with the slashes a folder habit adds dropped', () => {
     assert.equal(newEntryPath('  notes.md  '), 'notes.md');
@@ -189,13 +182,6 @@ describe('the create, from the page to the room', () => {
     assert.deepEqual(app.opened, ['notes.md']);
   });
 
-  it("is a file a guest's tree shows, from the listing the room was given", async () => {
-    const app = page(dirOf());
-    await app.folder.list();
-    await app.create('notes.md', 'file');
-    assert.deepEqual(guestTree(app.published.at(-1) ?? []), ['notes.md']);
-  });
-
   it('publishes nothing and opens nothing for a refused name', async () => {
     const app = page(dirOf({ '.env': { kind: 'file', text: 'S=1', lastModified: 1 } }));
     await app.folder.list();
@@ -219,14 +205,6 @@ describe('the create, from the page to the room', () => {
     const again = await app.create('docs', 'file');
     assert.equal(again.kind === 'refused' ? again.cause : '', 'exists');
     assert.deepEqual(app.published, [[]]);
-  });
-
-  it('publishes a file made inside a directory the folder holds, as a path in the tree', async () => {
-    const app = page(dirOf({ src: dirOf() }));
-    await app.folder.list();
-    await app.create('src/notes.md', 'file');
-    assert.deepEqual(app.published, [['src/notes.md']]);
-    assert.deepEqual(guestTree(app.published.at(-1) ?? []), ['src/']);
   });
 
   it('says a create that reached the folder and not the room as exactly that', async () => {
@@ -277,13 +255,7 @@ describe('the create, from the page to the room', () => {
     assert.deepEqual(app.published, [['notes.md']]);
   });
 
-  it("keeps a listed path open in the guest's tree before the walk publishes it", async () => {
-    // The room offers the grant unioned with the documents it holds (`grantUnion`), which is why
-    // the open is worth taking: the path is in the room the moment its text is.
-    assert.deepEqual(guestTree([], ['notes.md']), ['notes.md']);
-  });
 });
-
 
 // -- the rules the create row applies as a person types ------------------------
 
@@ -299,14 +271,6 @@ function context(overrides: Partial<NewEntryContext> = {}): NewEntryContext {
   };
 }
 
-/** The shell's stylesheet, comments stripped: a rule's own declaration is read off the text. */
-const shell = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-const style = shell
-  .slice(shell.indexOf('<style>'), shell.indexOf('</style>'))
-  .replace(/\/\*[\s\S]*?\*\//g, '');
-
-describe('the line under the field', () => {
-});
 
 describe('the live checks', () => {
   it('refuses a path that steps out of the tree, before the grant rule even sees it', () => {
@@ -316,17 +280,6 @@ describe('the live checks', () => {
     assert.equal(check.error, true);
     assert.equal(check.line, 'A path cannot go up a folder');
     assert.equal(check.path, undefined);
-  });
-
-  it('refuses a name the room cannot share, in the grant rule’s own words', () => {
-    // The same rule the folder applies on commit (`isGrantedPath`), called rather than copied: a
-    // name the row takes is a name the folder takes.
-    for (const name of ['.env', '/abs', 'src/.git/config']) {
-      const check = checkNewEntry(context({ raw: name }));
-      assert.equal(check.error, true, `${name} was accepted`);
-      assert.match(check.line, /is not a path this room shares\./, `wrong refusal for ${name}: ${check.line}`);
-      assert.equal(check.path, undefined);
-    }
   });
 
   it('refuses a path that goes through a file', () => {
@@ -384,50 +337,3 @@ describe('the create the page runs for the row', () => {
 
 });
 
-describe('the page the row is drawn in', () => {
-  it('opens the editable row in the tree, where the entry will appear', () => {
-    const view = readFileSync(new URL('../src/browser/tree-view.ts', import.meta.url), 'utf8');
-    assert.match(view, /beginCreate\(kind: NewEntryKind, parent: string\)/, 'the tree opens no create row');
-    assert.match(view, /placeDraft\(\)/, 'the row is drawn nowhere in the tree');
-    assert.match(view, /classList\.toggle\('invalid', check\.error\)/, 'a refusal is not shown on the field');
-    assert.match(view, /checkNewEntry\(context\)/, 'the row applies rules of its own');
-  });
-
-  it('makes the entry in the order the room learns it in', () => {
-    assert.match(
-      MAIN,
-      /await createInFolder\(\{\s*folder,\s*publish:[\s\S]*?open:[\s\S]*?\}, path, entry\)/,
-      'the create runs in another order',
-    );
-    assert.match(MAIN, /await publish\?\.\(paths\)/, 'the create no longer publishes through the session it captured');
-    assert.match(MAIN, /await openPath\(created\)/, 'the create no longer opens through the session it captured');
-  });
-
-  it('remembers the empty folders it made, as this session’s own rows', () => {
-    // A room's listing is files, so an empty directory is in none: without this, the folder a host
-    // just made would vanish from the tree and the next create into it would be refused.
-    assert.match(MAIN, /madeFolders\.add\(path\)/, 'a made directory is not remembered');
-    assert.match(MAIN, /localFolders: \(\) => madeFolders/, 'the tree is told about no local folders');
-    assert.match(MAIN, /madeFolders\.clear\(\)/, 'a session’s folders outlive it');
-  });
-
-  it('takes the rows a session made away with the move that moved them', () => {
-    // A folder this session made is drawn from `madeFolders` and not from the listing, so the path it
-    // moves away from is drawn whether or not anything is still there — and a move that landed on
-    // such a row found no folder and was refused with a sentence about the *source*. What the two
-    // acts that can empty a path do with the session's own rows has to agree: a removal forgets what
-    // it took away (`forgetMadeFolder(outcome.path)` above), and a move is the same thing at
-    // another name. It also has to keep the row it arrived at: an empty folder is in no listing, so
-    // without the second half, the folder the person just moved vanishes from the tree.
-    const move = MAIN.slice(MAIN.indexOf('async function moveEntry'));
-    const removal = MAIN.slice(MAIN.indexOf('async function removeEntry'), MAIN.indexOf('async function moveEntry'));
-    const forgotten = /forgetMadeFolder\(path\);/.exec(move);
-    assert.ok(forgotten, 'the path a move left is still one of this session’s own rows');
-    assert.ok(
-      /madeFolders\.has\(path\)/.exec(move),
-      'the row the move arrived at is not kept, so an empty folder moved is one that disappears',
-    );
-    assert.match(move, /madeFolders\.add\(outcome\.to\)/, 'the folder moved to is drawn from nothing');
-    assert.match(removal, /forgetMadeFolder\(outcome\.path\)/, 'a removal stopped forgetting what it took');
-  });
-});

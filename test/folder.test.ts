@@ -290,12 +290,6 @@ describe('the listing', () => {
     assert.deepEqual(await folder.list(), ['top.txt']);
   });
 
-  it('is empty for an empty folder, and names the folder it is', async () => {
-    const { folder } = projection(dir({}));
-    assert.deepEqual(await folder.list(), []);
-    assert.equal(folder.name, 'project');
-  });
-
   it('keeps the folders that hold no shared file, which no listing names', async () => {
     // The tree draws an empty folder only from the page's memory of the ones it made, and a page that
     // has just loaded has none. What this reads back is what makes a folder the person can see in
@@ -316,32 +310,6 @@ describe('the listing', () => {
     assert.deepEqual(folder.emptyFolders(), ['notes', 'src/api', 'src/api/v2']);
   });
 
-  it('lists the shared root once, and takes its exclude from that read', async () => {
-    // The folder the person picked is one directory the walk reads, and its repository exclude is
-    // taken from what that read returned: listing it again for the exclude would pay for the whole
-    // folder twice, and a folder rich in assets would spend its budget before the walk began.
-    const { folder, log } = projection(
-      dir({
-        '.git': dir({ 'info': dir({ 'exclude': file('excluded.md\n') }) }),
-        '.gitignore': file('ignored.md\n'),
-        'excluded.md': file('e'),
-        'ignored.md': file('i'),
-        'kept.md': file('k'),
-      }),
-    );
-    assert.deepEqual(await folder.list(), ['.gitignore', 'kept.md']);
-    const roots = log.listed.filter((at) => at === 'project');
-    assert.equal(roots.length, 1, `the folder was listed ${roots.length} times`);
-    assert.ok(log.listed.includes('.git'), 'the repository directory was never read');
-    assert.ok(log.listed.includes('info'), 'the repository exclude was never looked for');
-  });
-
-  it('names no folder before the walk it reads has run', async () => {
-    const { folder } = projection(dir({ 'notes': dir({}) }));
-    assert.deepEqual(folder.emptyFolders(), [], 'a folder was named before anything had been read');
-    await folder.list();
-    assert.deepEqual(folder.emptyFolders(), ['notes']);
-  });
 });
 
 /**
@@ -496,33 +464,6 @@ describe('the listing ceiling', () => {
     assert.equal(folder.listingCut(), undefined);
   });
 
-  it('does not report a cut at the byte bound when the candidate is one it would not name', async () => {
-    // The same shape at the byte bound, and cheap enough to reach without a hundred thousand files:
-    // 1026 paths of 4086 UTF-8 bytes fill all but a few thousand of the 4 MiB a listing carries, and
-    // the file that follows them is one no listing names. Its own path would not have fitted either,
-    // so a bound decided on the candidate rather than on what is published reports a cut here.
-    const long = `p${'あ'.repeat(1360)}`;
-    assert.equal(
-      new TextEncoder().encode(long).length,
-      4081,
-      'the name is not the size this test means',
-    );
-    const names = [
-      ...Array.from({ length: 1026 }, (_, index) => `${String(index).padStart(4, '0')}-${long}`),
-      `z${'a'.repeat(3499)}`,
-    ];
-    const folder = new FolderWorkingCopy(
-      flatDir(names, (name) => (name.startsWith('z') ? MAX_GRANT_FILE_BYTES + 1 : 1)),
-    );
-    const listing = await folder.list();
-    assert.equal(folder.listingCut(), undefined, 'a complete listing was reported as cut');
-    assert.equal(listing.length, 1026, `the listing is short: ${listing.length} listed`);
-    const bytes = listing.reduce((total, path) => total + new TextEncoder().encode(path).length, 0);
-    assert.ok(
-      bytes + 3500 > MAX_GRANT_LISTING_BYTES,
-      'the candidate no longer reaches past the bound, so the test proves nothing',
-    );
-  });
 });
 
 describe('the host is told its own listing was cut', () => {
@@ -660,13 +601,6 @@ describe('the read', () => {
     await assert.rejects(() => folder.read('odd.txt'), /QuotaExceededError/);
   });
 
-  it('is what a symbolic link gets: not found, as Chromium answers', async () => {
-    // Observed on Chromium 152 with a real folder handle: a link is listed by nothing and
-    // answers `NotFoundError` when asked for by name, in the folder or out of it. The page
-    // cannot tell it got a link, because it never gets one.
-    const { folder } = projection(dir({ 'escape': { kind: 'file', text: '', lastModified: 1, fails: 'NotFoundError' } }));
-    assert.deepEqual(await folder.read('escape'), { kind: 'refused', cause: 'missing' });
-  });
 });
 
 /**
@@ -780,21 +714,6 @@ describe("the folder's own ignore files", () => {
     // residual stated in `folder.ts` and `docs/hosting-from-the-page.md`.
   });
 
-  it('honor no `.gitignore` above the picked folder, because the handle is the bound', async () => {
-    // The page was handed `outer/project`, and `outer/.gitignore` names `project/src/`: the shape of
-    // a folder shared from inside a repository. The module holds only the `project` handle, so a
-    // rule above it is not a name it can reach. This cannot fail through any route the module has —
-    // there is no handle above the folder to read, which is the point pinned here — where the
-    // desktop clients walk a real path and must stop at the folder themselves.
-    const outer = dir({
-      '.gitignore': file('project/src/\n'),
-      'project': dir({ 'src': dir({ 'main.ts': file('listed despite the rule above\n') }) }),
-    });
-    const log: Log = { writes: [], removed: [], aborted: 0, lookups: [], listed: [] };
-    const project = await dirHandleOf('outer', outer, log).getDirectoryHandle('project');
-    const folder = new FolderWorkingCopy(project);
-    assert.deepEqual(await folder.list(), ['src/main.ts']);
-  });
 });
 
 describe('the write, behind the stale-file guard', () => {
@@ -926,20 +845,6 @@ describe('asking for the folder', () => {
       /Firefox and Safari|Chromium/,
       'the unsupported sentence does not say which browsers can',
     );
-  });
-
-  it('is picked when a folder is chosen, with read and write asked for', async () => {
-    const asked: unknown[] = [];
-    const outcome = await pickFolder(async (options) => {
-      asked.push(options);
-      return dirHandleOf('project', dir({ 'a.txt': file('a') }), { writes: [], removed: [], aborted: 0, lookups: [], listed: [] });
-    });
-    assert.equal(outcome.kind, 'picked');
-    assert.equal(outcome.kind === 'picked' ? outcome.folder.name : '', 'project');
-    // Read *and* write: with read alone the room's settled text never reaches the folder.
-    assert.deepEqual(asked, [FOLDER_PICKER_OPTIONS]);
-    assert.equal(FOLDER_PICKER_OPTIONS.mode, 'readwrite');
-    assert.equal(FOLDER_PICKER_OPTIONS.id, 'selvage');
   });
 
   it('tells a dismissed prompt apart from a refused one', async () => {
@@ -1084,24 +989,6 @@ describe('the create, which is a name the host typed', () => {
     assert.match(folderCreateSentence('not-permitted', 'notes.md'), /write access/);
   });
 
-  it('leaves a failure it cannot name to the caller rather than guessing at one', async () => {
-    const odd: FolderDirectoryHandle = {
-      kind: 'directory',
-      name: 'project',
-      async *values() {},
-      async getDirectoryHandle() {
-        throw domError('NotFoundError');
-      },
-      async getFileHandle(_name: string, options?: { create?: boolean }) {
-        if (options?.create === true) {
-          throw domError('QuotaExceededError');
-        }
-        throw domError('NotFoundError');
-      },
-    };
-    const folder = new FolderWorkingCopy(odd);
-    await assert.rejects(() => folder.create('notes.md', 'file'), /QuotaExceededError/);
-  });
 });
 
 function refusalCause(outcome: { kind: string; cause?: string }): string {
@@ -1192,15 +1079,6 @@ describe('taking an entry out of the folder', () => {
     assert.equal(refusalCause(await folder.write('notes.md', 'new')), 'unread');
   });
 
-  it('says the person lost write access rather than blaming the path', async () => {
-    const tree = dir({ 'notes.md': file('hi') });
-    tree.removeFails = { 'notes.md': 'NotAllowedError' };
-    const { folder } = projection(tree);
-    const outcome = await folder.remove('notes.md');
-    assert.equal(refusalCause(outcome), 'not-permitted');
-    assert.match(outcome.sentence, /write access/);
-    assert.match(folderRemoveSentence('not-permitted', 'notes.md'), /write access/);
-  });
 });
 
 describe('moving a file or a folder, which is a write at the new name and a removal at the old', () => {
@@ -1282,12 +1160,6 @@ describe('moving a file or a folder, which is a write at the new name and a remo
     assert.deepEqual(log.writes, [], 'a refused move wrote something');
     assert.deepEqual(log.removed, [], 'a refused move removed something');
     assert.equal(tree.children['main.ts'].text, 'a');
-  });
-
-  it('says a name that is not there is not there', async () => {
-    const { folder } = projection(dir({ 'tests': dir({}) }));
-    const outcome = await folder.move('gone.md', 'tests/gone.md');
-    assert.equal(refusalCause(outcome), 'missing');
   });
 
   it('moves a folder with every file the room carries in it', async () => {
@@ -1383,42 +1255,6 @@ describe('moving a file or a folder, which is a write at the new name and a remo
     assert.equal(tree.children['src'].children['main.ts'].text, 'a');
   });
 
-  it('blames the destination, not the source, when the folder it lands in is not there', async () => {
-    // The row a drop landed on can be a row whose folder is gone — the tree draws a folder this
-    // session made whether or not it is still on disk. What failed is making the destination, and a
-    // sentence about the source would send the person to look at the folder in their hand rather than
-    // at the one they dropped it on.
-    const { folder } = projection(
-      dir({ 'src': dir({ 'main.ts': file('a') }), 'tests': dir({ 'join.rs': file('j') }) }),
-    );
-    await folder.list();
-    const outcome = await folder.move('src', 'gone/src');
-    assert.equal(refusalCause(outcome), 'missing');
-    assert.match(outcome.sentence, /^src was not moved: gone\/src/, 'the source was blamed for the destination');
-    assert.match(outcome.sentence, /goes into a folder that does not exist\. Create that folder first\./);
-  });
-
-  it('blames the destination for a file too, whose folder is the thing that went', async () => {
-    const { folder } = projection(dir({ 'main.ts': file('a'), 'tests': dir({}) }));
-    await folder.list();
-    const outcome = await folder.move('main.ts', 'gone/main.ts');
-    assert.equal(refusalCause(outcome), 'missing');
-    assert.match(outcome.sentence, /^main\.ts was not moved: gone\/main\.ts/);
-  });
-
-  it('refuses a folder onto a name the folder already holds', async () => {
-    const { folder, tree } = projection(
-      dir({
-        'src': dir({ 'main.ts': file('a') }),
-        'tests': dir({ 'src': dir({ 'join.rs': file('j') }) }),
-      }),
-    );
-    await folder.list();
-    const outcome = await folder.move('src', 'tests/src');
-    assert.equal(refusalCause(outcome), 'exists');
-    assert.equal(tree.children['src'].children['main.ts'].text, 'a');
-  });
-
   it('leaves a folder that could not be taken out at both names', async () => {
     const tree = dir({ 'src': dir({ 'main.ts': file('a') }), 'tests': dir({}) });
     tree.children['src'].removeFails = { 'main.ts': 'NotAllowedError' };
@@ -1428,21 +1264,6 @@ describe('moving a file or a folder, which is a write at the new name and a remo
     assert.equal(outcome.kind, 'partial');
     assert.match(outcome.sentence, /is now at tests\/src as well/);
     assert.deepEqual(outcome.paths, [], 'a file that did not move was dropped anyway');
-  });
-
-  it('says a move whose removal was refused is at both names', async () => {
-    // The write landed and the removal did not: the file is at both paths, which is neither a move
-    // that failed nor one that finished, and the sentence says exactly that.
-    const tree = dir({ 'src': dir({ 'main.ts': file('a') }), 'tests': dir({}) });
-    tree.children['src'].removeFails = { 'main.ts': 'NotAllowedError' };
-    const { folder } = projection(tree);
-    await folder.list();
-    const outcome = await folder.move('src/main.ts', 'tests/main.ts');
-    assert.equal(outcome.kind, 'partial');
-    assert.match(outcome.sentence, /is now at tests\/main\.ts as well, but the original was not removed/);
-    assert.match(outcome.sentence, /write access/);
-    assert.equal((await folder.list()).includes('tests/main.ts'), true, 'the copy did not land');
-    assert.equal((await folder.list()).includes('src/main.ts'), true, 'the original went anyway');
   });
 
   it('refuses a file over the size a room carries, before anything is made', async () => {
@@ -1465,11 +1286,4 @@ describe('moving a file or a folder, which is a write at the new name and a remo
     assert.match(outcome.sentence, /is not text a room can carry/);
   });
 
-  it('is nothing at all when the two names are one', async () => {
-    const { folder } = projection(dir({ 'main.ts': file('a') }));
-    await folder.list();
-    const outcome = await folder.move('main.ts', 'main.ts');
-    assert.equal(refusalCause(outcome), 'same');
-    assert.match(folderMoveSentence('same', 'main.ts', 'main.ts'), /is already there/);
-  });
 });

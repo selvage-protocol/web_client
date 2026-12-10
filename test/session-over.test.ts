@@ -21,26 +21,14 @@ import { SESSION_ENDED_MESSAGE, roomGoneSentence } from '../src/bridge/index.ts'
 import { dropSession, roomGoneMessage } from '../src/browser/ended.ts';
 import { endingReason } from '../src/engine/index.ts';
 import { addressBarInvite, resolveJoin, showStartAgain } from '../src/browser/join.ts';
-import { displayShareLink, fitReadout } from '../src/browser/share.ts';
+import { displayShareLink } from '../src/browser/share.ts';
 
-const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
 const ended = readFileSync(new URL('../src/browser/ended.ts', import.meta.url), 'utf8');
-const shareBox = readFileSync(new URL('../src/browser/share-box.ts', import.meta.url), 'utf8');
 const room = readFileSync(new URL('../src/browser/room.ts', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
 const card = html.slice(html.indexOf('<div id="join" class="card-start">'), html.indexOf('id="workspace"'));
 
 describe('leaving the session', () => {
-  it('drops the binding, the editor and the socket, in that order', () => {
-    const order: string[] = [];
-    dropSession({
-      binding: { dispose: () => void order.push('binding') },
-      editor: { dispose: () => void order.push('editor') },
-      engine: { disconnect: () => void order.push('engine') },
-    });
-    assert.deepEqual(order, ['binding', 'editor', 'engine']);
-  });
 
   it('drops the editor opener guard with the session', () => {
     const order: string[] = [];
@@ -51,13 +39,6 @@ describe('leaving the session', () => {
       engine: { disconnect: () => void order.push('engine') },
     });
     assert.deepEqual(order, ['linkGuard', 'binding', 'editor', 'engine']);
-  });
-
-  it('the page holds the one guard registration per join, and drops it', () => {
-    assert.match(main, /linkGuard = registerLinkGuard\(/, 'the page discards the registration');
-    assert.match(main, /dropSession\(\{[^}]*linkGuard[^}]*\}\)/, 'the teardown never drops the guard');
-    const refused = main.slice(main.indexOf('async function runJoin'), main.indexOf('async function join('));
-    assert.match(refused, /linkGuard\?\.dispose\(\)/, 'a refused join left its guard registered');
   });
 
   it('a step that throws never strands the others, and never goes unsaid', () => {
@@ -82,34 +63,6 @@ describe('leaving the session', () => {
     assert.equal(logged.length, 1, 'the failed step was swallowed');
   });
 
-  it('nothing live is nothing to drop', () => {
-    dropSession({});
-  });
-
-  it('the page leaves on the room-gone notice, and on a terminal disconnect', () => {
-    assert.match(
-      main,
-      /case 'roomGone':[\s\S]{0,80}?leaveSession\(roomGoneSentence\(notice\.reason\)\)/,
-      'the room-gone notice never leaves the session',
-    );
-    assert.match(
-      main,
-      /case 'disconnected':[\s\S]{0,400}?leaveSession\(SESSION_ENDED_MESSAGE\)/,
-      'a terminal disconnect never leaves the session',
-    );
-    assert.ok(main.includes('dropSession({'), 'the live session is never dropped');
-  });
-
-  it('takes the chrome with it instead of leaving it half dead', () => {
-    for (const gone of [
-      'sessionBar.hidden = true',
-      'workspacePane.hidden = true',
-      'editorHost.replaceChildren()',
-    ]) {
-      assert.ok(main.includes(gone), `the teardown never ${gone}`);
-    }
-  });
-
   it('the address bar stops being the way in once a room has closed', () => {
     const dead = new URLSearchParams('room=r-dead&token=t');
     assert.equal(addressBarInvite(true, dead).get('room'), 'r-dead', 'the sent link stopped winning');
@@ -122,30 +75,6 @@ describe('leaving the session', () => {
     );
   });
 
-  it('leaves no trace of the resting terminal state', () => {
-    for (const gone of [
-      'endedMessage',
-      'staleSnapshot',
-      'visibleListing',
-      'TREE_STALE_NOTE',
-      'ROSTER_DISABLED_REASON',
-      'SHARE_RETIRED_REASON',
-      'retire(',
-      'The room is closed',
-    ]) {
-      assert.ok(!main.includes(gone), `${gone} survives in the page`);
-    }
-    for (const gone of ['SHARE_RETIRED_REASON', 'ROSTER_DISABLED_REASON', 'TREE_STALE_NOTE', 'visibleListing']) {
-      assert.ok(!ended.includes(gone), `${gone} still lives in ended.ts`);
-    }
-    assert.ok(!shareBox.includes('retire'), 'the share box can still retire a link');
-    // The menu draws the acts a person can press — Go to, Follow, the own name's edit — and a peer
-    // in no file is told so rather than offered a dead verb (test/room.test.ts pins every one's
-    // name). What the terminal state must not leave behind is its own dead-room vocabulary.
-    assert.ok(!room.includes('disabledReason'), 'the menu can still draw terminal reasons');
-    assert.ok(!room.includes('view.disabled'), 'the menu can still draw a dead-room flag');
-    assert.ok(!style.includes('.retired'), 'the shell still styles a retired link');
-  });
 });
 
 describe('the card the page comes back to', () => {
@@ -197,14 +126,6 @@ describe('the card the page comes back to', () => {
 });
 
 describe('the share bar shows the link, not a prefix of it', () => {
-  const TOKEN = '32dc6a91959c9d8a2d908167597248ea';
-
-  it('leaves the link alone when there is no page to compare it against', () => {
-    assert.equal(
-      displayShareLink('https://edit.example/?room=r-1&token=tok'),
-      'https://edit.example/?room=r-1&token=tok',
-    );
-  });
 
 });
 

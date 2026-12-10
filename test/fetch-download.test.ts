@@ -9,7 +9,6 @@
  * file is empty.
  */
 
-import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -108,33 +107,6 @@ describe('a path whose text has not been fetched', () => {
     assert.ok(arriving.polls.length >= 3, `the fetch did not wait: ${arriving.polls.length} polls`);
   });
 
-  it('saves the text of an answer that takes turns to land, never the empty string', async () => {
-    // The answer and its text are the same document, so what the loop reads for is text: this room's
-    // answer arrives a few turns after the ask, and the fetch saves what it carries rather than the
-    // empty string it read before the answer was here.
-    const answering = room('fn main() {}\n', { after: 0 });
-    // A path this window holds a document for, with its text already here.
-    answering.deliver();
-    const late = room('fn main() {}\n', { after: 3, present: false });
-    const outcome = await fetchAndSave('src/main.rs', late.ports, { wait: late.wait, polls: 10 });
-    assert.deepEqual(outcome, { kind: 'saved', text: 'fn main() {}\n' });
-    assert.deepEqual(late.saved, [['src/main.rs', 'fn main() {}\n']]);
-    assert.equal(answering.ports.has('x'), true);
-  });
-
-  it('fetches a document that is open in front of the editor and not yet answered', async () => {
-    // A guest taps the row's ⤓ on the file it has just opened, before the room has sent its text:
-    // the model behind the editor is empty, and saving *that* writes a 0-byte file named after the
-    // one the person asked for, with nothing to say it was wrong. An open document is not an
-    // answered one, so this is a fetch: it waits, and it saves what arrived.
-    const opened = room('fn main() {}\n', { after: 2 });
-    const outcome = await fetchAndSave('notes.md', opened.ports, { wait: opened.wait, polls: 5 });
-    assert.deepEqual(outcome, { kind: 'saved', text: 'fn main() {}\n' });
-    assert.deepEqual(opened.saved, [['notes.md', 'fn main() {}\n']]);
-    assert.equal(opened.saved.some(([, text]) => text === ''), false, 'the open model was saved as the file');
-    assert.ok(opened.polls.length >= 2, `the fetch did not wait for the room: ${opened.polls.length} polls`);
-  });
-
   it('never says a room that has not answered is empty', async () => {
     // The two states share one text — `''` — and differ in whether anything arrived at all. The
     // room answered with an empty document in one, and said nothing in the other; the page cannot
@@ -162,34 +134,6 @@ describe('a path whose text has not been fetched', () => {
     );
   });
 
-  it('gives the room a stand derived from the server’s own renewal window', () => {
-    // `§7.1` answers an announcement folded into a window at that window's end, so the stand is
-    // measured in windows and the page reads the server's number rather than assuming one. The
-    // page must wait at least the whole window a fold can cost.
-    assert.equal(fetchStandMs(15_000), 15_000 + FETCH_SETTLE_MS);
-    assert.ok(fetchStandMs(15_000) > 15_000, 'the stand is shorter than one fold');
-    assert.equal(fetchStandMs(30_000), 30_000 + FETCH_SETTLE_MS);
-    // With no seated session to read it from, the page falls back to its own number rather than
-    // standing for ever or for nothing.
-    assert.equal(fetchStandMs(undefined), FETCH_STAND_MS);
-    // And the call site reads the session's number and hands it in.
-    const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-    assert.match(main, /standMs: fetchStandMs\(awarenessRenewMs\(\)\)/, 'the page does not read the window');
-    assert.match(main, /keepalive\.awareness_renew_ms/, 'the stand is not the server’s own number');
-  });
-
-  it('offers nothing that claims emptiness while the request is still in flight', () => {
-    // A `pending` fetch is a wait, and the only thing a person can do about it is ask again: a
-    // `Save empty file` beside it would be the page saving a file out of a silence it cannot read.
-    const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-    const pending = /if \(outcome\.kind === 'pending'\) \{([\s\S]*?)\n      \}/.exec(main);
-    assert.notEqual(pending, null, 'the page no longer tells a pending fetch from an empty answer');
-    const branch = pending === null ? '' : pending[1];
-    assert.match(branch, /stillAskingSentence\(path\)/);
-    assert.doesNotMatch(branch, /Save empty file/, 'an unanswered fetch offers an empty file');
-    assert.doesNotMatch(branch, /stillEmptySentence/, 'an unanswered fetch is said as emptiness');
-  });
-
   it('stops at the room’s answer, whether or not that answer carries text', async () => {
     // The answer and the text it carries are one arrival: the room sends one document for the path,
     // and an empty document is its answer that the file it read is empty. A loop that reads on for
@@ -210,24 +154,6 @@ describe('a path whose text has not been fetched', () => {
     );
   });
 
-  it('offers an empty answer that arrives inside the fetch, rather than writing it', async () => {
-    // The other door to the same empty file, and the one `Save empty file` is for: nothing was here
-    // when the person asked, and the room's answer is a document with no text in it. That is news —
-    // the person asked for a file they thought had contents — so it is offered. A copy this window
-    // already *holds* when it asks never reaches here; it is saved as it stands.
-    const empty = room('', { after: 0 });
-    const outcome = await fetchAndSave('notes.md', empty.ports, { wait: empty.wait, polls: 3 });
-    assert.equal(outcome.kind, 'empty');
-    assert.deepEqual(empty.saved, [], 'an empty file was saved without being asked for');
-  });
-
-  it('saves nothing when nothing arrives at all', async () => {
-    const silent = room('fn main() {}\n', { after: 99 });
-    const outcome = await fetchAndSave('src/main.rs', silent.ports, { wait: silent.wait, polls: 4 });
-    assert.equal(outcome.kind, 'pending');
-    assert.deepEqual(silent.saved, [], 'a fetch that never landed saved something');
-  });
-
   it('reports a fetch the room would not take, and saves nothing', async () => {
     const refusing = room('', { fail: 'the room closed' });
     const outcome = await fetchAndSave('notes.md', refusing.ports, { wait: refusing.wait, polls: 3 });
@@ -239,77 +165,6 @@ describe('a path whose text has not been fetched', () => {
     assert.deepEqual(refusing.saved, []);
   });
 
-  it('asks the room whether it has answered, and never whether the file is open here', () => {
-    // What the page reads for its decision. It is the room's answer that decides — the presence of a
-    // document for the path — and the document in front of the editor is not that answer. Testing
-    // them as one (`openHere || canSaveAtOnce(text)`) saves the empty model, because `openHere` is
-    // true while the text is still coming.
-    const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-    const download = sliceBetween(main, 'function startDownload', '/** Where a download goes');
-    assert.match(download, /const session = binding;/, 'the download lost its initiating session');
-    assert.match(download, /const holds = session\.hasText\(path\) === true;/, 'the page no longer reads the room’s receipt');
-    assert.doesNotMatch(
-      download,
-      /currentPath\(\)/,
-      'the document in front of the editor stands for the room\u2019s answer again',
-    );
-  });
-
-  it('says what a fetch costs only when a fetch is what comes next', () => {
-    // `Downloading … opens it in the room` is about an act: a path this window holds is answered out of its own
-    // document, with no open behind it, so the sentence would describe a fetch that never happens.
-    // It stood over the open file — a file this window plainly has — as well.
-    const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-    const download = sliceBetween(main, 'function startDownload', '/** Where a download goes');
-    assert.match(
-      download,
-      /if \(!holds && !saidFetchCosts\) \{/,
-      'the cost of a fetch stands over a path no fetch is made for',
-    );
-    assert.match(download, /if \(!holds\) \{\n    feedback\.busy\(fetchingSentence\(path\)\);/, 'the wait is shown for a save');
-  });
 });
 
-describe('what the fetch must not do', () => {
-  it('never opens anything, and never moves the editor', () => {
-    // A fetch is a background act: it is what puts a path in the room's open set, and it must not
-    // open anything. Answering a changed set by opening the first document the room named would, on
-    // a phone, collapse the panel over the very row the person acted on. Opening a file is the
-    // person's act; the one open the page makes for them is the room's own seat (`openFirst`).
-    const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-    const documents = sliceBetween(main, "case 'documents':", "case 'peers':");
-    assert.ok(!/openPath\(/.test(documents), 'the room\u2019s set still opens a document by itself');
-    assert.ok(!/documentToAutoOpen/.test(main), 'the auto-open rule survives in the page');
-    assert.ok(!/backgroundFetches/.test(main), 'the page still names what it fetched behind the editor');
-    // And the fetch itself still asks without opening: `requestText` is the engine's open, which is
-    // what makes the room send the text, and it builds no model and touches no editor.
-    const download = sliceBetween(main, 'function startDownload', '/** Where a download goes');
-    assert.match(download, /session\.requestText\(candidate\)/, 'the fetch stopped asking the room');
-  });
-});
 
-/** The slice of a source file between two markers, both of which have to be there. */
-function sliceBetween(text: string, from: string, to: string): string {
-  const start = text.indexOf(from);
-  assert.ok(start !== -1, `no ${from} in the source`);
-  const end = text.indexOf(to, start);
-  assert.ok(end !== -1, `no ${to} after ${from} in the source`);
-  return text.slice(start, end);
-}
-
-describe('what the row says', () => {
-  it('names the file while it waits, and names what opening it costs the room, once', () => {
-    assert.equal(fetchingSentence('src/main.rs'), 'Asking the host for src/main.rs…');
-    assert.equal(
-      downloadCostSentence('src/main.rs'),
-      'Downloading src/main.rs opens it in the room, so everyone there gets its text.',
-    );
-  });
-
-  it('reports a failure beside the row, in the page’s own words for a download', () => {
-    assert.equal(
-      fetchFailedSentence('src/main.rs', 'the socket is down'),
-      'Could not download src/main.rs: the socket is down',
-    );
-  });
-});

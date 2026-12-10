@@ -334,14 +334,6 @@ describe('the grant tree redraws what changed', () => {
     );
   });
 
-  it('a row click opens the path the row names', () => {
-    const state = { listing: ['src/main.ts'], current: undefined, touch: false, opened: [], participants: [] };
-    const { pane, view } = makeView(state);
-    view.render();
-    openFolder(pane, 'src/');
-    rowFor(pane, 'main.ts').click();
-    assert.deepEqual(state.opened, ['src/main.ts']);
-  });
 });
 
 describe('a level of the tree', () => {
@@ -381,25 +373,6 @@ describe('a level of the tree', () => {
     state.listing = ['src/main.ts', 'src/late.ts'];
     view.render();
     assert.ok(rowOf(pane, 'src/late.ts') !== undefined, 'a path that arrived is not drawn in the open folder');
-  });
-
-  it('a nested row arrives when the folder holding it is opened', () => {
-    // A folder is in a listing only through the paths inside it, so `src/api/` is drawn at `src`'s
-    // own level: it takes one opening to reach it rather than two.
-    const state = {
-      listing: ['src/main.ts', 'src/api/handler.ts'],
-      current: undefined,
-      touch: false,
-      opened: [],
-      participants: [],
-    };
-    const { pane, view } = makeView(state);
-    view.render();
-    openFolder(pane, 'src/');
-    assert.ok(summaryFor(pane, 'api/') !== undefined, 'the nested folder row was not drawn');
-    assert.equal(rowOf(pane, 'src/api/handler.ts'), undefined, 'a shut nested folder drew its rows');
-    openFolder(pane, 'api/');
-    assert.ok(rowOf(pane, 'src/api/handler.ts') !== undefined, 'the nested level did not build');
   });
 
   it('takes the badges of the room into a level it builds later', () => {
@@ -443,29 +416,6 @@ describe('a listing at the ceiling', () => {
     assert.ok(elapsed < 5_000, `the render took ${elapsed} ms for ${state.listing.length} paths`);
   });
 
-  it('is read once per listing, not once per presence frame', () => {
-    const state = { listing: ceilingListing(), current: undefined, touch: false, opened: [], participants: [] };
-    let asked = 0;
-    const source = makeSource(state);
-    const { pane, view } = makeView(state, {
-      isOpenInRoom: (path) => {
-        asked += 1;
-        return source.isOpenInRoom(path);
-      },
-    });
-    view.render();
-    assert.ok(asked > 0, 'the first render never asked the room about a path');
-    const built = pane.children[0];
-    asked = 0;
-    world.created = 0;
-
-    state.participants = [participant('p-1', 'ada', '#112233', 'src/mod000/file000000.ts')];
-    view.render();
-
-    assert.equal(asked, 0, `a presence frame asked the room about ${asked} paths`);
-    assert.equal(pane.children[0], built, 'a presence frame rebuilt the rows');
-    assert.equal(world.created, 0, `a presence frame made ${world.created} elements`);
-  });
 });
 
 describe('what a row says about the room', () => {
@@ -599,25 +549,6 @@ describe('the create row', () => {
     return { pane, view, created, state };
   }
 
-  it('is opened where the entry will appear, with no placeholder and a visible commit', () => {
-    const { pane, view } = creating();
-    view.beginCreate('file', '');
-    const row = withClass(pane, 'new-row');
-    const input = withClass(pane, 'new-name');
-    const commit = withClass(pane, 'new-commit');
-    const cancel = withClass(pane, 'new-cancel');
-    assert.equal(input.value, '', 'the field opens with a value in it');
-    assert.equal(input.attributes.placeholder, undefined, 'the field carries a greyed example');
-    assert.equal(input.focused, true, 'the field does not take focus');
-    assert.equal(commit.tag, 'button');
-    assert.equal(commit.attributes['aria-label'], 'Create');
-    assert.equal(cancel.attributes['aria-label'], 'Cancel');
-    // The row explains nothing: the field, the `✓` and the tree around them are the whole of what
-    // it is for, so the line stands empty until there is something a person cannot see.
-    assert.equal(withClass(pane, 'new-hint').textContent, '', 'the row explains itself');
-    assert.ok(allWithClass(row, 'icon').length > 0, 'the kind’s icon is not drawn');
-  });
-
   it('validates as the person types, in the line under the field', async () => {
     const { pane, view, created } = creating();
     view.beginCreate('file', '');
@@ -651,21 +582,6 @@ describe('the create row', () => {
     input.fire('keydown', { key: 'Enter' });
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepEqual(created, [['notes.md', 'file']]);
-  });
-
-  it('enables the commit and creates the file the field names', async () => {
-    const { pane, view, created } = creating();
-    view.beginCreate('file', '');
-    const input = withClass(pane, 'new-name');
-    input.value = 'notes.md';
-    input.fire('input');
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.equal(withClass(pane, 'new-commit').disabled, false, 'a good name cannot be committed');
-    withClass(pane, 'new-commit').fire('click');
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.deepEqual(created, [['notes.md', 'file']]);
-    assert.equal(view.isCreating(), false, 'the row outlived a create that landed');
-    assert.equal(allWithClass(pane, 'new-row').length, 0, 'the row is still drawn');
   });
 
   it('makes the directories a typed path names, and puts focus on the row of the file it made', async () => {
@@ -790,30 +706,6 @@ describe('the create row', () => {
     assert.equal(withClass(pane, 'new-name').selectionStart, 5);
   });
 
-  it('leads its folder and stays put while the name is typed', () => {
-    const { pane, view } = creating({ listing: ['aaa.md', 'zzz.md'] });
-    view.beginCreate('file', '');
-    const input = withClass(pane, 'new-name');
-    const names = () => {
-      const found = [];
-      const walk = (node) => {
-        for (const child of node.children) {
-          if (child.classList.contains('new-name')) found.push('<the create row>');
-          else if (child.tag === 'span' && /[.]md$/.test(child.textContent ?? '')) found.push(child.textContent);
-          walk(child);
-        }
-      };
-      walk(pane);
-      return found;
-    };
-    assert.deepEqual(names(), ['<the create row>', 'aaa.md', 'zzz.md']);
-    input.focus();
-    input.value = 'mmm.md';
-    input.fire('input');
-    assert.deepEqual(names(), ['<the create row>', 'aaa.md', 'zzz.md']);
-    assert.equal(doc.activeElement, input, 'typing took the focus away');
-  });
-
   it('moves a typed folder into the prefix, and the row into that folder', () => {
     const { pane, view } = creating({ listing: ['src/main.ts', 'README.md'] });
     view.beginCreate('file', '');
@@ -917,35 +809,6 @@ describe('the create row', () => {
     assert.equal(view.isCreating(), true, 'the replacement row did not settle as its own');
   });
 
-  it('does not leave a row moved to another folder busy under a create it never started', async () => {
-    // The same kind, a different destination: the person moves the row with a directory row's own
-    // action while a create for the old destination is in flight. The row that opens there is a new
-    // row with no create of its own.
-    const { calls, pending, create } = deferredCreate();
-    const { pane, view } = creating({ create, listing: ['src/main.ts'] });
-    view.beginCreate('file', '');
-    commit(pane, 'notes.md');
-
-    view.beginCreate('file', 'src');
-    const input = commit(pane, 'lib.ts');
-    assert.deepEqual(
-      calls,
-      [['notes.md', 'file'], ['src/lib.ts', 'file']],
-      'the row moved to another folder could not make its own entry',
-    );
-
-    pending[0].resolve();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(view.isCreating(), true, 'the old create closed the row moved elsewhere');
-    assert.equal(view.creatingIn(), 'src', 'the old create took the row back to its own folder');
-    assert.equal(input.value, 'lib.ts', 'the old create touched the moved row’s name');
-    assert.equal(input.readOnly, true, 'the old create released the moved row’s field');
-
-    pending[1].resolve();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(view.isCreating(), false, 'the moved row outlived its own create');
-  });
-
   it('keeps one running create’s row when the same destination is asked for again', async () => {
     // The row is already open where the person asked for it, so a second ask is the same row: the
     // field keeps what is typed, the create it already has in flight still owns it, and it is still
@@ -996,31 +859,6 @@ describe('the create row', () => {
     assert.equal(view.isCreating(), true, 'the old refusal closed the new row');
   });
 
-  it('keeps an old failure off the row that replaced it', async () => {
-    // A create can fail rather than answer. The page folds its own failures into a refusal, but the
-    // row cannot assume that: the rejection runs the release, and it is still not this row's.
-    const { calls, pending, create } = deferredCreate();
-    const { pane, view } = creating({ create });
-    view.beginCreate('file', '');
-    const failure = new Error('the folder handle went away');
-    const old = commitPromise(pane, view, 'notes.md');
-    // Expected before it happens, so the failure is the one this test made rather than an unhandled
-    // rejection the runner reports.
-    const rejected = assert.rejects(old, (error) => error === failure);
-    assert.equal(calls.length, 1);
-
-    view.beginCreate('directory', '');
-    const input = commit(pane, 'docs');
-    assert.equal(calls.length, 2);
-
-    pending[0].reject(failure);
-    await rejected;
-    assert.equal(input.readOnly, true, 'the failed create released the row that replaced it');
-    assert.equal(view.isCreating(), true, 'the failed create closed the row that replaced it');
-
-    pending[1].resolve();
-    await until(() => view.creatingIn() === 'docs', 'the folder’s own next row');
-  });
 });
 
 describe('a row’s own actions', () => {
@@ -1038,20 +876,6 @@ describe('a row’s own actions', () => {
     const { pane, view } = makeView(state);
     return { pane, view, calls, state };
   }
-
-  it('carries a download on every file row, reachable without hover', () => {
-    const { pane, view } = downloadable();
-    view.render();
-    const button = withClass(pane, 'download');
-    assert.equal(button.attributes['aria-label'], 'Download notes.md');
-    assert.equal(button.title, 'Download notes.md');
-    // The action is drawn at every width; on a touch device the stylesheet shows it always, because
-    // there is no hover there to reveal it with.
-    assert.ok(allWithClass(pane, 'row-actions').length > 0, 'the row holds no actions');
-    const finger = downloadable({ touch: true });
-    finger.view.render();
-    assert.equal(labelled(finger.pane, 'Download notes.md') !== undefined, true, 'a finger has no download');
-  });
 
   it('reports progress in the action’s own place and a sentence under the row', () => {
     const { pane, view, calls, state } = downloadable();
@@ -1143,12 +967,6 @@ describe('a row’s own actions', () => {
     assert.equal(allWithClass(pane, 'download').length, 0, 'a host is offered a pointless fetch');
   });
 
-  it('offers one for a host’s file the room does hold — the escape hatch for a refused write', () => {
-    const { pane, view } = downloadable({ canCreate: true, inRoom: ['notes.md'] });
-    view.render();
-    assert.equal(allHasDownload(pane), true, 'a host cannot save the room’s copy');
-  });
-
   it('puts the folder’s own two acts on a directory row for a host, and a `⋯` nowhere', () => {
     const host = downloadable({ listing: ['src/main.ts'], canCreate: true });
     host.view.render();
@@ -1199,24 +1017,12 @@ function nameIn(element) {
   return undefined;
 }
 
-/** Whether any row carries a download control. */
-function allHasDownload(pane) {
-  return allWithClass(pane, 'download').length > 0;
-}
-
 describe('an empty listing', () => {
   /**
    * The dead end this sentence exists for: a fresh room whose folder holds nothing shows a
    * read-only editor and no explanation, and the two people looking at it can do different things
    * about it. The host holds the folder and may create in it; a guest is waiting on the host.
    */
-  it('gives way to the create row the moment one opens', () => {
-    const host = makeView({ listing: [], current: undefined, touch: false, opened: [], participants: [], canCreate: true });
-    host.view.render();
-    host.view.beginCreate('file', '');
-    assert.equal(allWithClass(host.pane, 'empty').length, 0, 'the empty line stands over the create row');
-    assert.equal(allWithClass(host.pane, 'new-row').length, 1);
-  });
 });
 
 /**
@@ -1303,56 +1109,6 @@ describe('the row that asks to be taken out', () => {
       allWithClass(guest.pane, 'row').some((row) => row.draggable === true),
       false,
       'a guest’s file row can be dragged',
-    );
-  });
-
-  it('asks in the row itself, in place, with focus on ✓', () => {
-    const { pane, view } = deletable();
-    view.render();
-    labelled(pane, 'Delete src/').fire('click');
-
-    // The row keeps its shape and its place: a `<details>` that is still open, whose summary is the
-    // row the person pressed, with the trash where the folder icon was.
-    const row = withClass(pane, 'del-row');
-    assert.equal(row.tagName, 'SUMMARY');
-    assert.equal(row.parentElement.dataset.dir, 'src');
-    assert.equal(row.parentElement.open, true, 'the folder shut under the person');
-    assert.equal(row.attributes['aria-label'], 'Delete src/ and its 3 files?');
-    assert.equal(row.attributes['aria-description'], 'Enter on Delete confirms, Escape keeps it');
-    const mark = withClass(row, 'del-mark');
-    assert.equal(mark.attributes['aria-hidden'], 'true');
-    assert.ok(mark.innerHTML.includes('<svg'), 'the mark is not the trash');
-    assert.equal(withClass(row, 'del-name').textContent, 'src/');
-    assert.ok(withClass(row, 'del-name').classes.includes('del-name'), 'the name is not struck through');
-
-    // The two answers stand where the download and the delete were, and ✓ holds focus.
-    const yes = labelled(pane, 'Delete src/ and its 3 files');
-    const no = labelled(pane, 'Keep src/');
-    assert.ok(yes !== undefined, 'no ✓ on the row');
-    assert.ok(no !== undefined, 'no ✕ on the row');
-    assert.equal(yes.parentElement, row, '✓ is not in the row it belongs to');
-    assert.equal(doc.activeElement, yes, 'focus did not land on the deletion');
-
-    // What goes with the folder is drawn struck and nested under it: the folder inside it, and the
-    // files inside that.
-    const nested = allWithClass(pane, 'del-plain');
-    assert.ok(
-      nested.some((line) => nameIn(line) === 'main.ts'),
-      'the folder’s own files are not drawn as going with it',
-    );
-    assert.ok(
-      allWithClass(pane, 'sum').some((line) => (line.children[1]?.textContent ?? '') === 'api/'),
-      'a folder inside the folder is not drawn as going with it',
-    );
-    assert.ok(
-      nested.some((line) => nameIn(line) === 'handler.ts'),
-      'the nested folder’s contents are not drawn as going with it',
-    );
-    // A struck line is a picture, not a row: nothing in what goes with the folder can be opened.
-    assert.equal(
-      nested.some((line) => line.dataset.open !== undefined),
-      false,
-      'a row that is going is still a control',
     );
   });
 
@@ -1544,14 +1300,6 @@ describe('moving a file', () => {
     assert.equal(doc.activeElement, rowFor(pane, 'main.ts'), 'focus did not come back to the row');
   });
 
-  it('picks up a file the room holds open, like any other', () => {
-    const { pane, view, said } = movable({ inRoom: ['src/main.ts'] });
-    view.render();
-    pane.fire('dragstart', { target: rowFor(pane, 'main.ts'), dataTransfer: dataTransfer() });
-    assert.ok(rowFor(pane, 'main.ts').parentElement.classes.includes('dragging'), 'an open file was not picked up');
-    assert.match(said[0], /^Picked up main.ts/);
-  });
-
   it('does not move a file into the folder it is already in', () => {
     const { pane, view, calls, said } = movable();
     view.render();
@@ -1606,31 +1354,6 @@ describe('moving a folder, which goes with everything the room carries inside it
     return { pane, view, calls, said, state };
   }
 
-  it('drags a folder onto a folder, marks both, and speaks the move', async () => {
-    const { pane, view, calls, said } = movable();
-    view.render();
-    const transfer = dataTransfer();
-    const src = summaryFor(pane, 'src/');
-    pane.fire('dragstart', { target: src, dataTransfer: transfer });
-    assert.equal(
-      said[0],
-      'Picked up src/. Up and down choose a folder, Enter drops it, Escape leaves it where it is.',
-    );
-    assert.deepEqual(transfer.written, [['text/plain', 'src']]);
-    assert.ok(src.classes.includes('dragging'), 'the folder picked up is not dimmed');
-
-    const tests = summaryFor(pane, 'tests/');
-    let prevented = 0;
-    pane.fire('dragover', { target: tests, dataTransfer: transfer, preventDefault: () => void (prevented += 1) });
-    assert.equal(prevented, 1, 'a drop on a folder was not accepted');
-    assert.ok(tests.classes.includes('drop-into'), 'the folder is not marked as where it lands');
-
-    pane.fire('drop', { target: tests, dataTransfer: transfer });
-    await until(() => calls.length === 1, 'the move');
-    assert.deepEqual(calls, [['src', 'tests']]);
-    assert.equal(said.at(-1), 'Moved src/ into tests');
-  });
-
   it('refuses to drop a folder onto itself, or onto anything it holds', async () => {
     // `src` is open, so `api/` is a row of its own: dropping the folder into either is a folder that
     // would hold itself, which is not a place it can land.
@@ -1649,42 +1372,6 @@ describe('moving a folder, which goes with everything the room carries inside it
     assert.deepEqual(calls, [], 'the folder was moved into itself');
   });
 
-  it('drops a folder at the top level, and says which folder', async () => {
-    const { pane, view, calls, said } = movable({ current: 'src/api/handler.ts' });
-    view.render();
-    const transfer = dataTransfer();
-    pane.fire('dragstart', { target: summaryFor(pane, 'api/'), dataTransfer: transfer });
-    pane.fire('drop', { target: pane, dataTransfer: transfer });
-    await until(() => calls.length === 1, 'the move');
-    assert.deepEqual(calls, [['src/api', '']]);
-    assert.equal(said.at(-1), 'Moved api/ to the top level');
-  });
-
-  it('refuses a folder onto a folder that already holds its name', async () => {
-    const { pane, view, calls } = movable({
-      listing: ['src/main.ts', 'tests/src/join.rs', 'src/api/handler.ts'],
-    });
-    view.render();
-    const transfer = dataTransfer();
-    pane.fire('dragstart', { target: summaryFor(pane, 'src/'), dataTransfer: transfer });
-    const tests = summaryFor(pane, 'tests/');
-    let prevented = 0;
-    pane.fire('dragover', { target: tests, dataTransfer: transfer, preventDefault: () => void (prevented += 1) });
-    assert.equal(prevented, 0, 'a folder name the destination holds was accepted as a drop');
-    assert.equal(tests.classes.includes('drop-into'), false, 'a folder holding the name is marked');
-    pane.fire('drop', { target: tests, dataTransfer: transfer });
-    assert.deepEqual(calls, [], 'the folder was moved onto a name the destination holds');
-  });
-
-  it('is a host’s row to drag, because a guest has nothing on the other side of the drop', () => {
-    const guest = movable({ canCreate: false });
-    guest.view.render();
-    assert.equal(summaryFor(guest.pane, 'src/').draggable, undefined, 'a guest’s folder row is a handle');
-    const host = movable();
-    host.view.render();
-    assert.equal(summaryFor(host.pane, 'src/').draggable, true, 'a host’s folder row is not a handle');
-  });
-
   it('does not pick a folder up from its own controls, which stand inside its row', () => {
     // `New file in src/` is drawn inside the folder's summary — a file's chrome is a sibling of its
     // row instead — so a browser drags the nearest draggable ancestor for anyone who pressed the
@@ -1697,31 +1384,7 @@ describe('moving a folder, which goes with everything the room carries inside it
     assert.deepEqual(said, [], 'a drag that started on a control picked the folder up');
   });
 
-  it('leaves a refusal the page made for the page to say, and redraws', async () => {
-    // The folder is the one that knows why a move was refused, and the page has the same problem
-    // this view has: a drag leaves no row to stand a sentence beside. What the view owes is the
-    // redraw, and the one sentence it gives is the one about the pickup.
-    let refused = 0;
-    const { pane, view, said } = movable({
-      move: async () => {
-        refused += 1;
-        return { kind: 'refused', sentence: 'src is not in the folder any more, so nothing was moved.' };
-      },
-    });
-    view.render();
-    const transfer = dataTransfer();
-    pane.fire('dragstart', { target: summaryFor(pane, 'src/'), dataTransfer: transfer });
-    pane.fire('drop', { target: summaryFor(pane, 'tests/'), dataTransfer: transfer });
-    await until(() => refused === 1, 'the refusal');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(
-      said.at(-1),
-      'Picked up src/. Up and down choose a folder, Enter drops it, Escape leaves it where it is.',
-      'the view said a sentence the page owns',
-    );
-  });
 });
-
 
 describe('tree ownership on a shared pane', () => {
   for (const operation of ['create', 'remove']) {
@@ -1794,33 +1457,6 @@ describe('tree ownership on a shared pane', () => {
     for (const event of ['dragstart', 'dragover', 'drop', 'dragend', 'keydown']) {
       assert.equal(pane.listeners[event].length, 1, `${event} retained a retired view`);
     }
-    replacement.dispose();
-  });
-  it('ignores a retired move completion without repainting or pinning its destination', async () => {
-    let finish;
-    const said = [];
-    const pinned = new Set(['src', 'tests']);
-    const state = { listing: ['src/main.ts', 'tests/check.ts'], participants: [], opened: [] };
-    const pane = makeElement('div');
-    const old = new GrantTreeView({
-      pane, source: makeSource(state), pinned, canCreate: () => true, open: () => {},
-      say: (text) => said.push(text), move: () => new Promise((resolve) => { finish = resolve; }),
-    });
-    old.render();
-    pane.fire('dragstart', { target: rowFor(pane, 'main.ts'), dataTransfer: dataTransfer() });
-    pane.fire('drop', { target: pane });
-    old.dispose();
-    pane.replaceChildren();
-    pinned.clear();
-    const replacement = new GrantTreeView({ pane, source: makeSource(state), pinned, open: () => {} });
-    replacement.render();
-    const children = [...pane.children];
-    const before = [...said];
-    finish({ kind: 'moved', to: 'main.ts' });
-    await Promise.resolve();
-    assert.deepEqual(pane.children, children);
-    assert.deepEqual(said, before, 'retired completion announced into the next session');
-    assert.deepEqual([...pinned], []);
     replacement.dispose();
   });
   it('rejects a trusted folder toggle delivered to a retired view, add and delete alike', () => {

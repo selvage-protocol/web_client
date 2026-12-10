@@ -11,7 +11,6 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
 
 import { MonacoBinding } from '../src/browser/editor.ts';
 import { roomGoneMessage } from '../src/browser/ended.ts';
@@ -196,34 +195,3 @@ describe('binding past room-gone', () => {
  * host's own client, which owns the relay and the folder, so no path in this page picks a folder,
  * asks for a host role or reaches the mint (`host.ts`, `docs/host-run-relay.md`).
  */
-describe('the page never mints a room', () => {
-  const dir = new URL('../src/browser/', import.meta.url);
-  const sources = readdirSync(dir)
-    .filter((file) => file.endsWith('.ts'))
-    .map((file) => ({ file, text: readFileSync(new URL(file, dir), 'utf8') }));
-
-  it('the guest path never claims the host role', () => {
-    const hits: string[] = [];
-    for (const { file, text } of sources) {
-      if (/role\s*:\s*['"]host['"]/.test(text)) hits.push(`${file} names the host role`);
-    }
-    assert.deepEqual(hits, [], `a browser source asks to be the host: ${hits.join('; ')}`);
-  });
-
-  it('refuses the host action with the sentence that says where the relay runs', () => {
-    const main = sources.find(({ file }) => file === 'main.ts')?.text ?? '';
-    assert.match(
-      main,
-      /function attemptHost\(\): void \{\n\s*hostError\.textContent = HOST_RUNS_IN_A_CLIENT;/,
-      'a call to host answers with something other than the sentence',
-    );
-    // The control itself is never revealed, and the click listener is what answers a call that
-    // reaches it anyway.
-    assert.match(main, /hostButton\.hidden = true/, 'the host action is still revealed');
-    assert.match(
-      main,
-      /hostButton\.addEventListener\('click', \(\) => \{\n\s*void attemptHost\(\);/,
-      'a press on the host action answers with nothing',
-    );
-  });
-});

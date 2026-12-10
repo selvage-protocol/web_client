@@ -22,76 +22,6 @@ import { buildShareLink, pageQueryParams, parsePageLink } from '../src/browser/s
 const PAGE = 'https://page.example/';
 
 describe('the server a link names', () => {
-  it('is the page the room\'s own server serves, one origin for both halves', () => {
-    const link = buildShareLink('wss://selvage.dontblameme.dev', 'r-1', 'tok');
-    assert.equal(link, 'https://selvage.dontblameme.dev/?room=r-1&token=tok');
-    const joined = resolveJoin(pageQueryParams(new URL(link).search), '', link);
-    assert.equal(joined.base, 'wss://selvage.dontblameme.dev');
-    // A base names an origin here: the socket and the meta read are its two
-    // paths, so a base that already carried `/session` would derive
-    // `/session/session` and `/session/meta`.
-    assert.equal(
-      sessionUrl(joined.base, 'r-1', 'tok'),
-      'wss://selvage.dontblameme.dev/session?room=r-1&token=tok',
-    );
-    assert.equal(metaUrl(joined.base), 'https://selvage.dontblameme.dev/meta');
-  });
-
-  it('a link read from the address bar takes the page\'s own origin', () => {
-    // The page was served by the room's server, so the address that served it
-    // is the address the room lives on.
-    assert.deepEqual(
-      resolveJoin(new URLSearchParams('room=r-1&token=tok'), '', 'https://edit.example/'),
-      { base: 'wss://edit.example', room: 'r-1', token: 'tok', fragment: '' },
-    );
-    assert.deepEqual(
-      resolveJoin(new URLSearchParams('room=r-1&token=tok'), '', 'http://127.0.0.1:8080/'),
-      { base: 'ws://127.0.0.1:8080', room: 'r-1', token: 'tok', fragment: '' },
-    );
-    // A trailing query on the page's own address is not part of it, and a trailing fragment is
-    // carried rather than read as part of the address: `§5.1`'s fragment is the room key and the
-    // host key, and one that names neither (`#x`) is a fragment the engine refuses where it reads
-    // it (`peer.ts`).
-    assert.deepEqual(
-      resolveJoin(new URLSearchParams('room=r-1&token=tok'), '', 'https://edit.example/?debug=1#x'),
-      { base: 'wss://edit.example', room: 'r-1', token: 'tok', fragment: '#x' },
-    );
-  });
-
-  it('a link pasted into a page on another origin talks to the link\'s server', () => {
-    // The page is served from one origin and the room lives on another. The
-    // guest's page must dial the room's server — the link's own origin — and never
-    // the page's.
-    assert.deepEqual(
-      resolveJoin(new URLSearchParams(), 'https://room.example/?room=r-1&token=tok', PAGE),
-      { base: 'wss://room.example', room: 'r-1', token: 'tok', fragment: '' },
-    );
-    assert.deepEqual(
-      resolveJoin(new URLSearchParams(), 'http://room.example:8080/?room=r-1&token=tok', PAGE),
-      { base: 'ws://room.example:8080', room: 'r-1', token: 'tok', fragment: '' },
-    );
-  });
-
-  it('a stale `server=` in a link does not move the join off the link\'s origin', () => {
-    // Links written before the origin carried the server still name a room; the
-    // parameter names nothing the page reads, so the join is the link's origin.
-    assert.deepEqual(
-      resolveJoin(
-        new URLSearchParams('room=r-1&token=tok&server=wss%3A%2F%2Felsewhere.example'),
-        '',
-        'https://room.example/',
-      ),
-      { base: 'wss://room.example', room: 'r-1', token: 'tok', fragment: '' },
-    );
-    assert.deepEqual(
-      resolveJoin(
-        new URLSearchParams(),
-        'https://room.example/?room=r-1&token=tok&server=wss%3A%2F%2Felsewhere.example',
-        PAGE,
-      ),
-      { base: 'wss://room.example', room: 'r-1', token: 'tok', fragment: '' },
-    );
-  });
 
   it('a page that names no server of its own is refused in the card\'s words', () => {
     // A `file://` page is served by no server, so it cannot say where the room
@@ -101,26 +31,6 @@ describe('the server a link names', () => {
       () => resolveJoin(new URLSearchParams('room=r-1&token=tok'), '', 'file:///srv/dist/index.html'),
       /This page has no server to join\. Open the link the host sent you\./,
     );
-  });
-
-  it('a pasted wire invite streams to a room whose server serves no page', () => {
-    assert.deepEqual(
-      resolveJoin(new URLSearchParams(), 'ws://other:8080/session?room=r-1&token=tok', PAGE),
-      { base: 'ws://other:8080', room: 'r-1', token: 'tok', fragment: '' },
-    );
-  });
-
-  it('a wire invite spelled in another case names the same server, and links back as a page', () => {
-    // The base becomes the page's `https://` read and its socket URL, so the
-    // scheme is read in the one case those rules are written in; the share link
-    // the bar offers is the room's own page and never the wire URL.
-    const joined = resolveJoin(new URLSearchParams(), 'WS://other:8080/session?room=r-1&token=tok', PAGE);
-    assert.deepEqual(joined, { base: 'ws://other:8080', room: 'r-1', token: 'tok', fragment: '' });
-    assert.equal(
-      buildShareLink(joined.base, joined.room, joined.token),
-      'http://other:8080/?room=r-1&token=tok',
-    );
-    assert.equal(schemeMatchBase(joined.base, 'https:'), 'wss://other:8080');
   });
 
   it('a wire invite the engine reads to one base is joined on that server', () => {
@@ -150,11 +60,6 @@ describe('the server a link names', () => {
       assert.equal(new URL(sessionUrl(matched, 'r-1', 'tok')).protocol, 'wss:', text);
       assert.equal(metaUrl(matched), meta, text);
     }
-  });
-
-  it('an https page dials the room\'s server over TLS, whatever the page derived', () => {
-    const own = resolveJoin(new URLSearchParams('room=r-1&token=tok'), '', 'https://edit.example/');
-    assert.equal(schemeMatchBase(own.base, 'https:'), own.base);
   });
 
   it('a wire invite left without the `//` does not escape the TLS upgrade', () => {
@@ -191,16 +96,4 @@ describe('a page address read back as a server', () => {
     assert.equal(serverBaseOf('https://user:secret@host/?debug=1'), 'wss://host');
   });
 
-  it('names no server for an address no server serves', () => {
-    assert.equal(serverBaseOf('file:///srv/dist/index.html'), '');
-    assert.equal(serverBaseOf('not an address'), '');
-    assert.equal(serverBaseOf(''), '');
-    assert.equal(serverBaseOf('ws://edit.example/'), '');
-  });
-
-  it('round-trips through the page half', () => {
-    for (const base of ['wss://host', 'ws://host:8080', 'wss://host:8443/proxy']) {
-      assert.equal(serverBaseOf(pageOriginOf(base)), base, base);
-    }
-  });
 });

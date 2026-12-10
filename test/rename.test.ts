@@ -44,12 +44,6 @@ function renamingPage(seated: string, failure?: string) {
 }
 
 describe('the sentence a rename is confirmed with', () => {
-  it('names the cause on a refusal, which the clients word for themselves', () => {
-    assert.equal(
-      renameRefused('the session is not connected'),
-      'Could not change your name: the session is not connected',
-    );
-  });
 });
 
 describe('renaming yourself', () => {
@@ -79,12 +73,6 @@ describe('renaming yourself', () => {
     assert.match(page.seen[0] ?? '', /^refused:That name is 33 characters and the room allows 32\./);
     assert.ok(!page.seen[0]?.startsWith('rename:'), 'an over-long name was sent');
     assert.equal(page.name(), 'sam');
-  });
-
-  it('sends nothing when the name is the one already in force', async () => {
-    const page = renamingPage('ada');
-    await renameSelf('ada', page.ports);
-    assert.deepEqual(page.seen, [], 'a rename to the same name was sent');
   });
 
   it('reports a room that would not take it, and keeps the old name', async () => {

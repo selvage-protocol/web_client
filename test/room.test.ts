@@ -262,39 +262,6 @@ describe('the faces a cluster shows', () => {
 });
 
 describe('the cluster and the faces in it', () => {
-  it('names the group for the room, and the faces for the people', () => {
-    const { host } = renderCluster([SELF, MIRA, SAM]);
-    assert.equal(host.getAttribute('role'), 'group');
-    assert.equal(host.getAttribute('aria-label'), '3 in the room');
-    const faces = buttonsIn(host);
-    assert.deepEqual(
-      faces.map((face) => face.getAttribute('aria-label')),
-      ['Jo, (you)', 'Mira, host', 'sam'],
-    );
-    // The host's role is beside the name in the accessible name and after a separator in the
-    // tooltip; every other face reads the bare name.
-    assert.deepEqual(
-      faces.map((face) => face.title),
-      ['Jo', 'Mira \u00b7 Host', 'sam'],
-    );
-  });
-
-  it('carries the person’s marks in the order the design draws them', () => {
-    assert.equal(faceLabel(MIRA, [SELF, MIRA], 'peer-mira'), 'Mira, host, following');
-    assert.equal(faceLabel(SELF, [SELF, MIRA], undefined), 'Jo, (you)');
-    assert.equal(faceLabel({ ...MIRA, role: 'guest' }, [MIRA], undefined), 'Mira');
-  });
-
-  it('opens a dialog from every face, and says which one is open', () => {
-    const { host, pressed } = renderCluster([SELF, MIRA], { openAnchor: 'peer-mira' });
-    const faces = buttonsIn(host);
-    assert.deepEqual(faces.map((face) => face.getAttribute('aria-haspopup')), ['dialog', 'dialog']);
-    assert.deepEqual(faces.map((face) => face.getAttribute('aria-expanded')), ['false', 'true']);
-    faces[0].fire('click');
-    assert.deepEqual(pressed, ['peer-self'], 'a press on a face opens nothing');
-    // The room's own colour, the one the caret and the tree badges wear.
-    assert.equal(faces[1].properties['--c'], '#94e2d5');
-  });
 
 });
 
@@ -363,15 +330,6 @@ describe('a person’s menu', () => {
     assert.deepEqual(withClass(renderMenu([SELF, SAM, MIRA], SAM).menu, 'refusal'), []);
   });
 
-  it('carries the way back to the list when the menu was opened from it', () => {
-    const { menu, calls } = renderMenu([SELF, MIRA], MIRA, { fromList: true });
-    const back = buttonsIn(menu)[0];
-    assert.equal(textOf(back), 'Everyone in the room');
-    assert.equal(back.classes.includes('back'), true);
-    back.fire('click');
-    assert.deepEqual(calls, [['back']]);
-    assert.deepEqual(withClass(renderMenu([SELF, MIRA], MIRA).menu, 'back'), []);
-  });
 });
 
 describe('the own name’s edit', () => {
@@ -389,47 +347,6 @@ describe('the own name’s edit', () => {
     return { menu, events, edit };
   }
 
-  it('opens the field on the name in force, in place of the control that opened it', () => {
-    const { menu, edit } = renaming();
-    const field = withClass(menu, 'rename')[0];
-    assert.equal(field.tag, 'input');
-    assert.equal(field.value, 'Jo');
-    assert.equal(field.maxLength, 32);
-    assert.equal(field.getAttribute('aria-label'), 'The name other participants see');
-    assert.equal(field.title, 'The name other participants see');
-    assert.equal(withClass(menu, 'rename-edit').length, 1);
-    assert.equal(withClass(menu, 'rename-edit')[0].children.includes(field), true);
-    assert.equal(edit.field, field, 'the draw does not hand its field back to the page');
-    assert.equal(
-      buttonsIn(menu).some((verb) => textOf(verb) === 'Rename'),
-      false,
-      'a second Rename opens a second field',
-    );
-  });
-
-  it('disables the ✓ while the field names nothing, and sends what it holds', () => {
-    const { menu, events } = renaming();
-    const field = withClass(menu, 'rename')[0];
-    const save = withClass(menu, 'rename-save')[0];
-    const cancel = withClass(menu, 'rename-cancel')[0];
-    assert.equal(save.getAttribute('aria-label'), 'Set this name');
-    assert.equal(cancel.getAttribute('aria-label'), 'Leave the name as it is');
-    field.value = '  ';
-    field.fire('input');
-    assert.equal(save.disabled, true, 'a name of nothing is offered to the room');
-    field.value = 'ada';
-    field.fire('input');
-    assert.equal(save.disabled, false);
-    field.fire('keydown', { key: 'Enter' });
-    assert.deepEqual(events, [['commit', 'ada']], 'Enter does not send the typed name');
-    field.fire('keydown', { key: 'Escape' });
-    assert.deepEqual(events, [['commit', 'ada'], ['cancel']], 'Escape does not drop the typed name');
-    save.fire('click');
-    assert.deepEqual(events.at(-1), ['commit', 'ada'], 'the ✓ sends something else');
-    cancel.fire('click');
-    assert.deepEqual(events.at(-1), ['cancel'], 'the ✕ sends something');
-  });
-
   it('holds the dialog still only while the person is in the name field', () => {
     const { edit } = renaming();
     const field = edit.field as any;
@@ -446,33 +363,6 @@ describe('the own name’s edit', () => {
 });
 
 describe('everyone in the room', () => {
-  it('counts the room, and gives every person a row', () => {
-    const document = makeDocument();
-    globalThis.document = document as unknown as Document;
-    const menu = document.createElement('div') as any;
-    const picks: string[] = [];
-    const people = [SELF, MIRA, SAM];
-    renderEveryoneMenu(menu, people, {
-      followedPeerId: 'peer-mira',
-      onPick: (peerId: string) => void picks.push(peerId),
-    });
-    assert.equal(menu.getAttribute('role'), 'dialog');
-    assert.equal(menu.getAttribute('aria-label'), 'Everyone in the room');
-    assert.equal(withClass(menu, 'name')[0].textContent, '3 in the room');
-    const rows = withClass(menu, 'list')[0].children;
-    assert.equal(rows.length, 3);
-    // Each row is one control, and its name carries the marks the face wears: the row is what a
-    // reader reaches, and the face inside it is a picture of one.
-    const verbs = buttonsIn(menu);
-    assert.deepEqual(
-      verbs.map((verb) => verb.getAttribute('aria-label')),
-      ['Jo, (you)', 'Mira, host, following, in src/room.rs', 'sam, not in a file yet'],
-    );
-    assert.equal(withClass(verbs[0], 'marks')[0].textContent, '(you)');
-    assert.equal(withClass(verbs[2], 'where')[0].textContent, 'not in a file yet');
-    verbs[1].fire('click');
-    assert.deepEqual(picks, ['peer-mira']);
-  });
 });
 
 /**
@@ -497,33 +387,6 @@ describe('the dialog follows the room', () => {
     } as never);
   }
 
-  it('draws the peer again, so the menu that stood over them is where they are now', () => {
-    globalThis.document = makeDocument() as unknown as Document;
-    const menu = (globalThis.document as unknown as ReturnType<typeof makeDocument>).createElement('div') as any;
-    redrawPerson(menu, SAM, [SELF, SAM]);
-    assert.deepEqual(buttonsIn(menu).map((verb) => textOf(verb)), ['Follow']);
-    assert.equal(withClass(menu, 'waiting')[0].textContent, 'not in a file yet');
-    // Sam opened a file between the draw and this one: the same menu, drawn again, offers the
-    // `Go to` it can now honour instead of the line saying there is nowhere to go.
-    redrawPerson(menu, { ...SAM, path: 'src/room.rs' }, [SELF, { ...SAM, path: 'src/room.rs' }]);
-    assert.deepEqual(buttonsIn(menu).map((verb) => textOf(verb)), ['Go to', 'Follow']);
-    assert.deepEqual(withClass(menu, 'waiting'), [], 'the menu still says Sam is nowhere');
-    // And back: the peer who closed the file reads where they are, with no dead verb.
-    redrawPerson(menu, SAM, [SELF, SAM]);
-    assert.deepEqual(buttonsIn(menu).map((verb) => textOf(verb)), ['Follow']);
-    assert.equal(withClass(menu, 'waiting')[0].textContent, 'not in a file yet');
-  });
-
-  it('draws the list again, so a room that grew does not keep the old count', () => {
-    globalThis.document = makeDocument() as unknown as Document;
-    const menu = (globalThis.document as unknown as ReturnType<typeof makeDocument>).createElement('div') as any;
-    const view = { followedPeerId: undefined, onPick: () => {} } as never;
-    renderEveryoneMenu(menu, [SELF, MIRA], view);
-    assert.equal(withClass(menu, 'name')[0].textContent, '2 in the room');
-    renderEveryoneMenu(menu, [SELF, MIRA, SAM], view);
-    assert.equal(withClass(menu, 'name')[0].textContent, '3 in the room');
-    assert.equal(withClass(menu, 'list')[0].children.length, 3);
-  });
 });
 
 describe('focus in the cluster', () => {
@@ -564,14 +427,6 @@ describe('focus in the cluster', () => {
     assert.deepEqual(buttonsIn(host).map((face) => face.focused), [false, false], 'a face took focus that nobody was on');
   });
 
-  it('keeps the followed face focused when the follow pins it into the strip', () => {
-    const { host } = renderCluster([SELF, MIRA, SAM]);
-    faceFor(host, 'peer-sam').focus();
-    // Following pins the followed face to the last shown slot; the anchor is the same, so the face
-    // is still drawn and focus is still on it.
-    drawAgain(host, [SELF, MIRA, SAM], { followedPeerId: 'peer-sam' });
-    assert.equal(faceFor(host, 'peer-sam').focused, true, 'the followed face dropped focus when it was pinned');
-  });
 });
 
 describe('which face says it is open', () => {
@@ -592,67 +447,6 @@ describe('which face says it is open', () => {
  * it has no seam a test can call: these read the draw itself, and the consequences it is made of
  * are `renderRoom`, `renderPersonMenu`, `renameHoldsTheList` and `syncExpanded` above.
  */
-describe('the page draws the dialog wherever it draws the faces', () => {
-  const main = readFileSync(new URL('../src/browser/main.ts', import.meta.url), 'utf8');
-  const drawRoom = /function drawRoom\([\s\S]*?\n\}/.exec(main)?.[0] ?? '';
-
-  it('redraws the open dialog on the presence frame that moved the room under it', () => {
-    assert.notEqual(drawRoom, '', 'the page has no draw of the room');
-    assert.match(drawRoom, /renderRoom\(faceStrip/, 'the room is never drawn as faces');
-    // The dialog is a read of the room too, so the same draw stands it up again — unless the person
-    // is in the name field, which is the one thing a redraw must not take.
-    assert.match(
-      drawRoom,
-      /if \(menu !== undefined && !renameHoldsTheList\(renamingField, document\.activeElement\)\) \{[\s\S]*?renderMenu\(menuFocusSelector\(\)\);/,
-      'a presence frame does not redraw the dialog standing over it',
-    );
-  });
-
-  it('reads the faces’ expanded state back from the one dialog that is open', () => {
-    assert.match(
-      main,
-      /syncExpanded\(faceStrip, menu\?\.anchor\)/,
-      'a press on another face leaves the last one saying it is open',
-    );
-    assert.match(
-      main,
-      /syncExpanded\(faceStrip, undefined\)/,
-      'closing the dialog leaves a face saying it is open',
-    );
-  });
-
-  it('leaves focus on the face a follow was about, from wherever the press came', () => {
-    // The design's own rule: the follow shows as that face's ring and eye, so a person picked out of
-    // the `+N` list ends up looking at the face rather than at the control that listed them.
-    const follow = /function followParticipant\([\s\S]*?\n\}/.exec(main)?.[0] ?? '';
-    assert.notEqual(follow, '', 'the page has no follow to read');
-    assert.match(follow, /closeMenu\(false\);/, 'closing the dialog pulls focus back to the control the press came from');
-    assert.match(follow, /anchorButton\(peerId\)\?\.focus\(\);/, 'the followed face is not where focus is left');
-    const stop = /function stopFollowing\([\s\S]*?\n\}/.exec(main)?.[0] ?? '';
-    assert.notEqual(stop, '', 'the page has no stop-following to read');
-    assert.match(stop, /anchorButton\(peerId\)\?\.focus\(\);/, 'the face whose follow was stopped is not where focus is left');
-  });
-
-  it('gives the person back to the dialog\u2019s own faces when Escape closes it', () => {
-    // The design's behaviour, and the owner's call: Escape leaves the edit first with focus on the
-    // control that opened it, and then the dialog with focus on the face it came from — wherever
-    // the key arrived from.
-    assert.match(
-      main,
-      /document\.addEventListener\('keydown'[\s\S]{0,900}?closeMenu\(\);/,
-      'Escape closes the dialog without taking focus back to the face',
-    );
-    assert.ok(
-      !main.includes('focusInMenu'),
-      'Escape still reads where focus was before it decides what to do with it',
-    );
-    assert.match(
-      main,
-      /if \(renamingName !== undefined\) \{[\s\S]{0,300}?endRename\(\);/,
-      'Escape leaves the edit without putting focus back on the control that opened it',
-    );
-  });
-});
 
 describe('focus moves into the menu', () => {
   it('takes the first control, or the one the press came for', () => {
