@@ -453,7 +453,7 @@ attempt 'docker exec (relayed) cat' docker exec "$name" cat /dev/shm/selvage-rel
 # `/meta` read, the upgrade to `101`, and a room minted on one connection and joined on a
 # second — every one of them through the page's own published port, which is the property
 # this branch exists for.
-attempt 'the relay proof' node scripts/check-relay.mjs "$base"
+attempt 'the relay proof' node scripts/check-relay.mjs "$base" "$image_dist"
 
 echo "=== the relay container's own transcript ==="
 docker logs "$name" || true
