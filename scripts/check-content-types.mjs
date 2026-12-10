@@ -6,8 +6,11 @@
  *
  *   npm run check:types            # live Pi page (default)
  *   node scripts/check-content-types.mjs http://127.0.0.1:8081
+ *   node scripts/check-content-types.mjs http://127.0.0.1:8081 <dist-dir>
  *
- * Every file in the local dist/ is checked, so a new emitted file or
+ * Every file in the dist/ tree is checked (the local `dist/` by default, or
+ * the directory named, which is how the image smoke names the tree it
+ * extracted from the built image), so a new emitted file or
  * extension is covered without editing this script — but the serving layer
  * must learn it too. `selvaged` is that serving layer, so the table to keep in
  * step is `content_type` in
@@ -47,9 +50,9 @@ const DIST = new URL('../dist/', import.meta.url);
  * chunk with 404 text/html while app.js still passes, so sampling one file
  * per extension would miss exactly that case.
  */
-export function distFiles() {
+export function distFiles(dist = DIST) {
   const out = [];
-  for (const file of readdirSync(DIST).map(String).sort()) {
+  for (const file of readdirSync(dist).map(String).sort()) {
     const at = file.lastIndexOf('.');
     const ext = at === -1 ? '' : file.slice(at);
     const want = EXPECTED_TYPES[ext];
@@ -63,7 +66,8 @@ export function distFiles() {
 
 async function main() {
   const base = (process.argv[2] ?? 'https://selvage.dontblameme.dev').replace(/\/$/, '');
-  const reps = distFiles();
+  const dist = process.argv[3] === undefined ? DIST : new URL(`file://${process.argv[3].replace(/\/$/, '')}/`);
+  const reps = distFiles(dist);
   if (reps.length === 0) {
     console.error('no dist/ files found — run npm run build first');
     process.exit(1);

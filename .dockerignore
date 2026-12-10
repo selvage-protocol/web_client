@@ -1,13 +1,10 @@
-# What the image is built from, and nothing else: `dist/`, the nginx configuration,
-# the origin relay's entrypoint script and template, the licences. A build context
-# otherwise carries a checkout's whole working tree — 300 MB of `node_modules`,
-# every worktree, the browser proofs' profiles — for a handful of paths' worth of
-# image.
-*
-!Dockerfile
-!dist
-!dist/**
-!packaging
-!packaging/**
-!LICENSE-MIT
-!LICENSE-APACHE
+# The build stage copies named source paths (see Dockerfile), so the context
+# needs no whitelist. What it must not carry is the generated bundle, the
+# installed dependencies and the local scratch of a checkout.
+node_modules
+dist
+.tmp
+.tmp-*
+.git
+chrome-profile*
+*.log

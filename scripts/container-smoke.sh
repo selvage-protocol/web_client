@@ -171,6 +171,15 @@ attempt 'docker build' docker build --tag "$image" \
     --build-arg "REVISION=$revision" \
     .
 
+# The page bytes the served assertions compare against are the image's own:
+# `dist/` is built in the image's first stage and is not committed, so extract
+# it from the built image rather than reading a checkout's output.
+image_dist="$TMPDIR/image-dist"
+rm -rf "$image_dist"
+extract_cid="$(docker create "$image")"
+docker cp "$extract_cid:/usr/share/nginx/html" "$image_dist"
+docker rm "$extract_cid" >/dev/null
+
 echo "=== build: the image carries the version and revision it was built with ==="
 label() { docker inspect --format "{{index .Config.Labels \"$1\"}}" "$image"; }
 got_version="$(label org.opencontainers.image.version)"
@@ -226,7 +235,7 @@ base="http://127.0.0.1:$port"
 # The assertion is `scripts/check-page.sh`, shared with the release read-back; the
 # container's own transcript goes with any failure, which is what says whether the
 # page was wrong or the container never started.
-scripts/check-page.sh "$base" || {
+scripts/check-page.sh "$base" "$image_dist" || {
     docker logs "$name" >&2 || true
     exit 1
 }
@@ -278,7 +287,7 @@ sentinel="SELVAGE-SMOKE-TRANSCRIPT-SENTINEL-4f1c"
 for path in /meta /session; do
     status="$(curl -sS --max-time 10 -o "$TMPDIR/relay-body" -w '%{http_code}' "$base$path?room=smoke-room&token=$sentinel")"
     [ "$status" = "502" ] || fail "$path answered $status with SELVAGE_SERVER set, want 502 from the relay"
-    if cmp -s "$TMPDIR/relay-body" "$repo_root/dist/404.html"; then
+    if cmp -s "$TMPDIR/relay-body" "$image_dist/404.html"; then
         fail "$path answered the page's own 404 page, so the relay is not proxying"
     fi
     echo "relayed: $path is $status, from the configured upstream"
@@ -444,7 +453,7 @@ attempt 'docker exec (relayed) cat' docker exec "$name" cat /dev/shm/selvage-rel
 # `/meta` read, the upgrade to `101`, and a room minted on one connection and joined on a
 # second — every one of them through the page's own published port, which is the property
 # this branch exists for.
-attempt 'the relay proof' node scripts/check-relay.mjs "$base"
+attempt 'the relay proof' node scripts/check-relay.mjs "$base" "$image_dist"
 
 echo "=== the relay container's own transcript ==="
 docker logs "$name" || true

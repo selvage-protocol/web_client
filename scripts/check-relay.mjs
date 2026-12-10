@@ -2,7 +2,12 @@
  * The relay proof: `/meta`, the WebSocket upgrade and a seated room, read at the page's
  * own origin.
  *
- *   node scripts/check-relay.mjs <base-url>
+ *   node scripts/check-relay.mjs <base-url> [dist-dir]
+ *
+ * The page served at `/` is compared byte for byte against `dist/index.html`:
+ * in the local `dist/` by default, or in the named tree, which is how the
+ * smoke names the tree it extracted from the built image (`dist/` is built in
+ * the image and not committed).
  *
  * `scripts/container-smoke.sh` runs the page image with `SELVAGE_SERVER` naming a server
  * and then runs this against the port the page publishes. Three things the relay's whole
@@ -21,6 +26,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
+import { join } from 'node:path';
 
 const base = (process.argv[2] ?? '').replace(/\/+$/, '');
 if (base === '') {
@@ -195,7 +201,11 @@ if (!Array.isArray(body.capabilities)) {
 }
 console.log(`meta ok: ${body.server} via ${base}/meta, ${wire}, content-type application/json`);
 
-const shell = readFileSync(new URL('../dist/index.html', import.meta.url));
+const shell = readFileSync(
+  process.argv[3] === undefined
+    ? new URL('../dist/index.html', import.meta.url)
+    : join(process.argv[3], 'index.html'),
+);
 if (shell.length === 0) {
   fail('dist/index.html is empty, so this check would compare nothing');
 }
@@ -206,7 +216,7 @@ if (page.status !== 200) {
 if (!page.body.equals(shell)) {
   fail(
     `${base}/ did not answer this bundle's dist/index.html byte for byte `
-    + `(${page.body.length} bytes, want ${shell.length}), so the relay is not serving the page this checkout built`,
+    + `(${page.body.length} bytes, want ${shell.length}), so the relay is not serving the page the image carries`,
   );
 }
 console.log(`one origin: ${base}/ is this bundle's dist/index.html, ${shell.length} bytes, and /meta is the relayed server's`);

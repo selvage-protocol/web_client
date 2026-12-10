@@ -7,3 +7,5 @@ chrome-profile*/
 
 # Sibling checkouts for parallel work on this repository.
 .worktrees/
+dist/
+__pycache__/

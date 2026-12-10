@@ -19,9 +19,8 @@ jobs:
     # `npm run build` shells out to ImageMagick 7's `magick` for the sized icons, and
     # `ubuntu-24.04` ships ImageMagick 6 (`convert` alone). So this job runs in the
     # image the reference server's page stage builds the same bundle in —
-    # `node:22-trixie-slim`, whose trixie imagemagick is 7 — which also makes the step
-    # that asserts a build reproduces the committed `dist/` run in the environment the
-    # page is built in everywhere else.
+    # `node:22-trixie-slim`, whose trixie imagemagick is 7, so the bundle build here
+    # runs in the same environment the page image builds it in.
     #
     # A job container's own filesystem is the image's, so `git` and an `/etc/ssl` have
     # to be installed first; see the step below.
@@ -117,26 +116,9 @@ jobs:
 
       - run: npm run typecheck
 
-      # The commit's own `dist/`, which the next step rebuilds over: a copy rather than a
-      # git reference, so the comparison below needs no git in this container.
-      - name: keep the committed dist/ to compare against
-        run: cp -r dist "$RUNNER_TEMP/dist-committed"
 
       - run: npm run build
 
-      # The image ships the committed `dist/` rather than rebuilding it (see the
-      # Dockerfile), so this is where a source change that was never built is caught,
-      # rather than in an image that would carry a stale page. `scripts/check-dist.sh`
-      # owns the rule and `scripts/ci-local.sh` runs the same script, so there is one
-      # place to keep it: every file the bundler writes byte for byte, and the six
-      # icons, which are rendered at build time, at their six sizes only — an ImageMagick
-      # version decides a PNG encoder's choices and its resampler, so the icons
-      # are compared by name and size alone.
-      #
-      # The copy it compares against is the one the step above took, so this needs no
-      # git either: the container's `git` could not read the workspace here.
-      - name: the build reproduces the committed dist/
-        run: scripts/check-dist.sh "$RUNNER_TEMP/dist-committed"
 
       - name: the suite
         run: npm test
