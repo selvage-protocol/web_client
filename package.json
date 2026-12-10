@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "sync-engine": "scripts/sync-engine.sh",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.ts",
     "prove": "node scripts/prove-m1.mjs",
     "prove:v2": "node scripts/prove-v2.mjs",
     "prove:fb2": "node scripts/prove-fb2.mjs",
