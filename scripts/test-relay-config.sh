@@ -121,6 +121,10 @@ grep -q 'proxy_pass http://server.internal:8080;' "$relay" \
 generate 0 "selvaged:8080"
 grep -q 'proxy_pass http://selvaged:8080;' "$relay" \
     || fail "the bare service name and port the other compose file uses was not taken"
+# One trailing dot is the FQDN spelling of the same host and is kept in what nginx resolves.
+generate 0 "relay.example.com."
+grep -q 'proxy_pass http://relay.example.com.;' "$relay" \
+    || fail "a trailing-dot host was not taken as written"
 echo "scheme handling: trailing slash stripped, https kept below, bare host:port defaulted to http"
 
 echo "=== https: SNI and verification against the image's CA bundle ==="
@@ -178,7 +182,10 @@ refuse 'http://server.internal:0' 'names port 0'
 refuse 'http://[::1' 'opens a bracket it does not close'
 refuse 'http://[server.internal]' 'not an IPv6 address'
 refuse '::1' "more than one ':'"
-[ "$refused_ok" = "13" ] || fail "$refused_ok refusals ran, want the 13 this test names"
+refuse 'http://[12345::]:8080' 'not an IPv6 address'
+refuse 'http://999.999.999.999:8080' 'is not a host and port'
+refuse 'http://.:8080' 'is not a host and port'
+[ "$refused_ok" = "16" ] || fail "$refused_ok refusals ran, want the 16 this test names"
 [ ! -s "$relay" ] || fail "a refused value left a relay behind: $(cat "$relay")"
 
 # The refusal echoes the value, and the value is an environment variable: a newline in it

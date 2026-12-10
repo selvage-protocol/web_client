@@ -1,4 +1,5 @@
 import type { WebSocketFactory, WebSocketLike } from '../engine/index.ts';
+import { MAX_INBOUND_MESSAGE_BYTES } from '../engine/transport.ts';
 import { TRY_AGAIN_LATER, closeCode, code as errCode, isProtocolError } from '../engine/index.ts';
 
 /**
@@ -46,14 +47,102 @@ function refusalSentence(codeName: string): string | undefined {
  * The engine's socket, from the browser's own WebSocket.
  *
  * The engine only needs the `WebSocketLike` slice (text/binary send, close, the
- * open/message/close/error callbacks), which the browser's WebSocket already provides —
- * so the factory is one line and the `ws` package never enters the bundle. The
- * tsconfig `paths` entry maps `ws` to the stub next to this file, keeping the synced
- * engine sources byte-identical while guaranteeing the Node-only import resolves to
- * nothing at typecheck and bundle time.
+ * open/message/close/error callbacks), which the browser's WebSocket already provides,
+ * and the `ws` package never enters the bundle. The one thing the browser socket cannot
+ * do that the Node factory's `ws` socket does is refuse an over-bound message at the
+ * socket, so the factory wraps the socket and judges that bound where the engine's
+ * message handler is installed. The tsconfig `paths` entry maps `ws` to the stub next
+ * to this file, keeping the synced engine sources byte-identical while guaranteeing the
+ * Node-only import resolves to nothing at typecheck and bundle time.
  */
-export const nativeWebSocketFactory: WebSocketFactory = (url: string): WebSocketLike =>
-  new WebSocket(url) as unknown as WebSocketLike;
+export const nativeWebSocketFactory: WebSocketFactory = (url: string): WebSocketLike => {
+  const socket = new WebSocket(url) as unknown as WebSocketLike;
+  // The Node factory carries the inbound bound into `ws` as its `maxPayload`, which ends
+  // the connection on a message over it. A browser socket has no such option, so the bound
+  // is judged here, where the engine's handler is installed: over it, nothing is delivered
+  // and the socket ends, which is what `ws` does and what `PROTOCOL.md` §2.1 says an
+  // over-bound message gets. The handler properties forward to the real socket, so the
+  // engine's assignments reach it unchanged apart from this one judgment.
+  let messageHandler: WebSocketLike['onmessage'] = null;
+  let refused = false;
+  const wrapped: WebSocketLike = {
+    get readyState(): number {
+      return socket.readyState;
+    },
+    get binaryType(): string | undefined {
+      return socket.binaryType;
+    },
+    set binaryType(value: string | undefined) {
+      socket.binaryType = value;
+    },
+    send(data: string | Uint8Array): void {
+      socket.send(data);
+    },
+    close(code?: number, reason?: string): void {
+      socket.close(code, reason);
+    },
+    onopen: null,
+    onclose: null,
+    onerror: null,
+    onmessage: null,
+  };
+  for (const name of ['onopen', 'onclose', 'onerror'] as const) {
+    Object.defineProperty(wrapped, name, {
+      enumerable: true,
+      configurable: true,
+      get: () => socket[name],
+      set: (handler) => {
+        socket[name] = handler;
+      },
+    });
+  }
+  Object.defineProperty(wrapped, 'onmessage', {
+    enumerable: true,
+    configurable: true,
+    get: () => messageHandler,
+    set: (handler: WebSocketLike['onmessage']) => {
+      messageHandler = handler;
+      socket.onmessage =
+        handler === null
+          ? null
+          : (event) => {
+              if (refused) {
+                return;
+              }
+              if (messageOver(event.data)) {
+                refused = true;
+                try {
+                  socket.close();
+                } catch {
+                  // Already gone.
+                }
+                return;
+              }
+              handler(event);
+            };
+    },
+  });
+  return wrapped;
+};
+
+const textEncoder = new TextEncoder();
+
+/** Whether an inbound message's byte count is over the bound `ws` enforces on Node. */
+function messageOver(data: unknown): boolean {
+  if (typeof data === 'string') {
+    return textEncoder.encode(data).length > MAX_INBOUND_MESSAGE_BYTES;
+  }
+  if (data instanceof Uint8Array) {
+    return data.byteLength > MAX_INBOUND_MESSAGE_BYTES;
+  }
+  if (data instanceof ArrayBuffer) {
+    return data.byteLength > MAX_INBOUND_MESSAGE_BYTES;
+  }
+  if (ArrayBuffer.isView(data)) {
+    return data.byteLength > MAX_INBOUND_MESSAGE_BYTES;
+  }
+  return false;
+}
 
 /**
  * A connection failure in words. Every surface of the join path maps here, and so

@@ -8,7 +8,7 @@
  */
 
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -131,4 +131,23 @@ writeFileSync(
 );
 // A stale placeholder worker from the scaffold must not linger beside the real ones.
 rmSync(resolve(root, 'dist/monaco-worker.js'), { force: true });
+// Every file in `dist/` must stay servable by `selvaged --serve-page`, the default
+// one-origin deployment: it refuses a page file over 8 MiB (`MAX_PAGE_BYTES` in
+// `reference_server/crates/selvaged/src/page.rs`) as a missing file. Nothing tied
+// the bundle to that bound, so a Monaco bump crossing it would break the default
+// deployment while this image stayed fine. Refuse the build here instead.
+const MAX_PAGE_BYTES = 8 * 1024 * 1024;
+function distFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = resolve(dir, entry.name);
+    return entry.isDirectory() ? distFiles(path) : [path];
+  });
+}
+for (const file of distFiles(resolve(root, 'dist'))) {
+  const size = statSync(file).size;
+  if (size > MAX_PAGE_BYTES) {
+    console.error(`refusing bundle: ${file} is ${size} bytes, over the ${MAX_PAGE_BYTES} a served page file may carry`);
+    process.exit(1);
+  }
+}
 console.log('dist/ ready: serve it, e.g. npm run serve');
