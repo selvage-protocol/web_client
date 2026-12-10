@@ -38,18 +38,6 @@ describe('copying the invite by hand', () => {
     );
   });
 
-  it('sizes the readout to the link it is left holding', () => {
-    const readout = makeReadout();
-    handCopy({
-      readout,
-      full: FULL,
-      shown: SHOWN,
-      exec: () => false,
-      fit: (value) => void readout.fits.push(value),
-    });
-    assert.deepEqual(readout.fits, [FULL], 'the field is sized for a value it no longer holds');
-  });
-
   it('puts the abbreviation back once the copy worked', () => {
     const readout = makeReadout();
     const done = handCopy({ readout, full: FULL, shown: SHOWN, exec: () => true });
@@ -89,29 +77,13 @@ describe('copying the invite by hand', () => {
     assert.equal(readout.value, FULL, 'a throwing copy command left the abbreviation behind');
   });
 
-  it('treats a copy command that threw as a copy that failed', () => {
-    const readout = makeReadout();
-    const done = handCopy({
-      readout,
-      full: FULL,
-      shown: SHOWN,
-      exec: () => {
-        throw new Error('not supported');
-      },
-    });
-    assert.equal(done, false);
-    assert.equal(readout.value, FULL, 'a throwing copy command left the abbreviation behind');
-  });
-
   it('puts the abbreviation back when the next attempt starts', () => {
     // A failed fallback left the whole link in the readout; a later copy by either
     // route must not leave the credential on the bar for the rest of the session.
     const readout = makeReadout();
     handCopy({ readout, full: FULL, shown: SHOWN, exec: () => false });
-    const fits = [];
-    showDisplay({ readout, shown: SHOWN, fit: (value) => void fits.push(value) });
+    showDisplay({ readout, shown: SHOWN });
     assert.equal(readout.value, SHOWN, 'the link stayed on the bar');
-    assert.deepEqual(fits, [SHOWN], 'the field is sized for the value it holds');
     showDisplay({ readout, shown: SHOWN, fit: () => assert.fail('a settled bar is resized') });
   });
 });

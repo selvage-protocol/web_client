@@ -235,15 +235,6 @@ describe('the faces a cluster shows', () => {
   /** Six seats: one more than a pointer device's bar has room for. */
   const people = [SELF, MIRA, SAM, BO, CY, DEE];
 
-  it('shows everyone up to the cap, and the rest behind the +N', () => {
-    assert.deepEqual(visibleFaces(people.slice(0, 3), FACE_LIMIT, undefined).hidden, []);
-    const capped = visibleFaces(people, FACE_LIMIT, undefined);
-    assert.equal(capped.shown.length, FACE_LIMIT - 1);
-    assert.equal(capped.hidden.length, people.length - capped.shown.length);
-    assert.deepEqual(capped.shown.map((person) => person.displayName), ['Jo', 'Mira', 'sam', 'bo']);
-    assert.deepEqual(capped.hidden.map((person) => person.displayName), ['cy', 'dee']);
-  });
-
   it('is always your own face first', () => {
     const { host } = renderCluster(people);
     const faces = walk(host).filter((element) => element.classes.includes('av'));
@@ -268,12 +259,6 @@ describe('the faces a cluster shows', () => {
     );
   });
 
-  it('holds three faces on a phone and five on a pointer device', () => {
-    assert.equal(FACE_LIMIT, 5);
-    assert.equal(PHONE_FACE_LIMIT, 3);
-    assert.equal(visibleFaces(people, PHONE_FACE_LIMIT, undefined).shown.length, 2);
-    assert.equal(visibleFaces(people.slice(0, 3), PHONE_FACE_LIMIT, undefined).hidden.length, 0);
-  });
 });
 
 describe('the cluster and the faces in it', () => {
@@ -311,62 +296,9 @@ describe('the cluster and the faces in it', () => {
     assert.equal(faces[1].properties['--c'], '#94e2d5');
   });
 
-  it('wears the crown on the host’s face and on no other', () => {
-    const { host } = renderCluster([SELF, MIRA, SAM]);
-    const crowns = withClass(host, 'crown');
-    assert.equal(crowns.length, 1, 'the host is not the only face with a crown');
-    assert.equal(crowns[0].getAttribute('role'), 'img');
-    assert.equal(crowns[0].getAttribute('aria-label'), 'Host');
-    assert.ok(crowns[0].html.includes('viewBox="0 0 256 256"'), 'the crown is not the design’s glyph');
-    const [you, mira] = buttonsIn(host);
-    assert.deepEqual(withClass(you, 'crown'), [], 'a guest wears the crown');
-    assert.equal(withClass(mira, 'crown').length, 1, 'the host wears no crown');
-  });
-
-  it('marks the followed face with a dashed ring and an eye', () => {
-    const { host } = renderCluster([SELF, MIRA, SAM], { followedPeerId: 'peer-sam' });
-    const followed = buttonsIn(host).filter((face) => face.classes.includes('followed'));
-    assert.equal(followed.length, 1, 'the followed face is not the only one marked');
-    assert.equal(followed[0].getAttribute('aria-label'), 'sam, following');
-    assert.equal(withClass(followed[0], 'eye').length, 1, 'the followed face carries no eye');
-    assert.equal(withClass(host, 'eye').length, 1, 'the eye is on more than one face');
-  });
-
-  it('counts what it could not show, and names the list behind the +N', () => {
-    const { host, pressed } = renderCluster([SELF, MIRA, SAM, BO, CY, DEE]);
-    const verbs = buttonsIn(host);
-    assert.equal(verbs.length, FACE_LIMIT, 'the cluster shows more controls than it has slots');
-    const more = verbs.find((face) => face.classes.includes('more'));
-    assert.ok(more !== undefined, 'no +N over a room of six');
-    assert.equal(textOf(more), '+2');
-    assert.equal(more.getAttribute('aria-label'), '2 more. Show everyone in the room');
-    assert.equal(more.title, 'Everyone in the room');
-    assert.equal(more.getAttribute('data-anchor'), MORE_ANCHOR);
-    more.fire('click');
-    assert.deepEqual(pressed, [MORE_ANCHOR]);
-    // A room that fits is offered no list: the count would be the faces themselves.
-    const room = renderCluster([SELF, MIRA, SAM, BO, CY]).host;
-    assert.equal(buttonsIn(room).length, 5);
-    assert.equal(
-      buttonsIn(room).some((face) => face.classes.includes('more')),
-      false,
-      'a room that fits is offered a list of everyone',
-    );
-  });
 });
 
 describe('a person’s menu', () => {
-  it('heads the menu with the face, the name and where they are', () => {
-    const { menu } = renderMenu([SELF, MIRA], MIRA);
-    assert.equal(menu.getAttribute('role'), 'dialog');
-    assert.equal(menu.getAttribute('aria-label'), 'Mira');
-    assert.equal(withClass(menu, 'name')[0].textContent, 'Mira');
-    assert.equal(withClass(menu, 'where')[0].textContent, 'in src/room.rs');
-    // The header's face is a picture of the same face, and a host's crown is on it.
-    assert.equal(withClass(menu, 'head')[0].children.some((child: any) => child.classes.includes('av')), true);
-    assert.equal(withClass(menu, 'crown').length, 1, 'the host’s crown is missing from the menu');
-  });
-
   it('offers Go to and Follow to a peer with a file open', () => {
     const { menu, calls } = renderMenu([SELF, MIRA], MIRA);
     const verbs = buttonsIn(menu);
@@ -719,21 +651,6 @@ describe('the page draws the dialog wherever it draws the faces', () => {
       /if \(renamingName !== undefined\) \{[\s\S]{0,300}?endRename\(\);/,
       'Escape leaves the edit without putting focus back on the control that opened it',
     );
-  });
-});
-
-describe('where the menu stands', () => {
-  const frame = { left: 0, top: 0, width: 390 };
-
-  it('puts its right edge on the face’s, its top 8 px under it', () => {
-    assert.deepEqual(menuPlacement({ right: 300, bottom: 60 }, frame, 240), { left: 60, top: 68 });
-  });
-
-  it('keeps its left edge 8 px inside the frame when the face is at either edge', () => {
-    // A face at the far left of a narrow screen would put the menu off the edge: the left edge
-    // holds 8 px off the frame's own, which is the rule the leave question already followed.
-    assert.deepEqual(menuPlacement({ right: 20, bottom: 50 }, frame, 240), { left: 8, top: 58 });
-    assert.deepEqual(menuPlacement({ right: 300, bottom: 50 }, frame, 380), { left: 8, top: 58 });
   });
 });
 

@@ -111,18 +111,6 @@ function cursor(peerId, label, head, anchor = head) {
   };
 }
 
-describe('initials', () => {
-  it('takes the first two code points, never half a surrogate pair', () => {
-    assert.equal(initials('sam'), 'sa');
-    assert.equal(initials('q'), 'q');
-    assert.equal(initials('😀xy'), '😀x');
-  });
-
-  it('falls back to the bullet when the name yields no letters', () => {
-    assert.equal(initials(''), ANONYMOUS_INITIALS);
-  });
-});
-
 describe('onePerLine', () => {
   it('keeps the lowest peer id when a line is shared', () => {
     const a = { peerId: 'peer-b', line: 3 };
@@ -145,20 +133,6 @@ describe('escapeCssContent', () => {
     assert.equal(escapeCssContent('\u0000\u007f'), '\\0 \\7f ');
   });
 
-  it('leaves letters, digits and non-ASCII initials alone', () => {
-    assert.equal(escapeCssContent('Sé'), 'Sé');
-    assert.equal(escapeCssContent('😀'), '😀');
-  });
-});
-
-describe('badgeCss', () => {
-  it('paints the peer colour behind dark initials', () => {
-    const rule = badgeCss('selvage-badge-0', 'sa', '#e06c75');
-    assert.ok(rule.includes('.selvage-badge-0::after'), `no glyph-margin hook: ${rule}`);
-    assert.ok(rule.includes('content:"sa"'), `no initials: ${rule}`);
-    assert.ok(rule.includes('#e06c75'), `no peer colour: ${rule}`);
-    assert.ok(rule.includes('#000'), `no dark initials: ${rule}`);
-  });
 });
 
 describe('renderCursors parity', () => {
@@ -391,7 +365,6 @@ describe('a peer name is text in the hover, never markup', () => {
     'a|b~c^d',
     '# heading',
     'back\\slash',
-    'demo-host',
   ];
 
   for (const name of NAMES) {

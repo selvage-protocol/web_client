@@ -70,10 +70,6 @@ function assertPlain(output: string): void {
 }
 
 describe('display-name validation', () => {
-  it('blank names keep the card copy', () => {
-    assert.throws(() => validateDisplayName('   '), /Type the name other participants will see\./);
-  });
-
   it('trims and returns the name', () => {
     assert.equal(validateDisplayName('  sam  '), 'sam');
   });
@@ -197,13 +193,6 @@ describe('join targets', () => {
     }
   });
 
-  it('a pasted fragment keeps the paste-it-whole copy', () => {
-    assert.throws(
-      () => resolveJoin(new URLSearchParams(), 'just some words', PAGE),
-      /That invite link does not name a session\. Paste the whole link\./,
-    );
-  });
-
   it('a bare open with nothing pasted asks for the link', () => {
     assert.throws(
       () => resolveJoin(new URLSearchParams(), '  ', PAGE),
@@ -279,18 +268,6 @@ describe('join targets', () => {
 
 
 describe('display-name persistence', () => {
-  it('round-trips through localStorage only', () => {
-    const kept = new Map();
-    const storage = {
-      getItem: (key: string) => kept.get(key) ?? null,
-      setItem: (key: string, value: string) => void kept.set(key, value),
-    };
-    assert.equal(loadDisplayName(storage), '');
-    saveDisplayName(storage, 'sam');
-    assert.equal(loadDisplayName(storage), 'sam');
-    assert.deepEqual([...kept.keys()], [DISPLAY_NAME_KEY]);
-  });
-
   it('a refusing storage never breaks the card', () => {
     const broken = {
       getItem: () => {

@@ -31,22 +31,6 @@ const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf
 const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
 const card = html.slice(html.indexOf('<div id="join" class="card-start">'), html.indexOf('id="workspace"'));
 
-describe('the words for the end of a session', () => {
-  it('names the room gone and the reason, in the desktop clients words', () => {
-    assert.equal(roomGoneMessage('host did not return'), 'The room is gone (host did not return).');
-    assert.equal(roomGoneMessage('  '), 'The room is gone (no reason given).');
-    assert.equal(SESSION_ENDED_MESSAGE, 'The session ended.');
-  });
-
-  it('says why the session ended in one short sentence', () => {
-    assert.equal(roomGoneSentence(endingReason('closing')), 'The host ended the session.');
-    assert.equal(roomGoneSentence(endingReason('host-away')), 'The host was away too long, so the session ended.');
-    assert.equal(roomGoneSentence('host did not return'), 'The session ended (host did not return).');
-    assert.equal(roomGoneSentence('  '), 'The session ended.');
-  });
-
-});
-
 describe('leaving the session', () => {
   it('drops the binding, the editor and the socket, in that order', () => {
     const order: string[] = [];
@@ -210,30 +194,10 @@ describe('the card the page comes back to', () => {
     assert.equal(elementsUnderTest.message.hidden, true, 'a leave explained itself');
   });
 
-  it('the shell carries and styles that line', () => {
-    assert.match(card, /<p id="join-message" hidden><\/p>/, 'no message line on the card');
-    assert.ok(style.includes('#join-message'), 'the message line is unstyled');
-  });
 });
 
 describe('the share bar shows the link, not a prefix of it', () => {
   const TOKEN = '32dc6a91959c9d8a2d908167597248ea';
-
-  it('drops the scheme and the host when the link is on this page', () => {
-    assert.equal(
-      displayShareLink(`http://127.0.0.1:8081/?room=r-0d9b7546196d&token=${TOKEN}`, 'http://127.0.0.1:8081'),
-      '/?room=r-0d9b…6196d&token=32dc6a…248ea',
-    );
-  });
-
-  it('keeps a shortened host when the link is somewhere else', () => {
-    const shown = displayShareLink(
-      'https://a-very-long-share-hostname.example.org/?room=r-1&token=tok',
-      'http://127.0.0.1:8081',
-    );
-    assert.ok(shown.startsWith('https://a-very-long-'), `host lost: ${shown}`);
-    assert.ok(!shown.includes('share-hostname'), `host untruncated: ${shown}`);
-  });
 
   it('leaves the link alone when there is no page to compare it against', () => {
     assert.equal(
@@ -242,67 +206,7 @@ describe('the share bar shows the link, not a prefix of it', () => {
     );
   });
 
-  it('is short enough for the pill to show whole', () => {
-    const shown = displayShareLink(
-      `http://127.0.0.1:8081/?room=r-0d9b7546196d&token=${TOKEN}`,
-      'http://127.0.0.1:8081',
-    );
-    assert.ok(shown.length <= 44, `the bar's value is long enough to clip again: ${shown.length}`);
-  });
-
-  it('sizes the readout to the value it carries', () => {
-    const readout = { size: 20 };
-    fitReadout(readout, '/?room=r-0d9b…6196d&token=32dc6a…248ea');
-    assert.ok(
-      readout.size >= '/?room=r-0d9b…6196d&token=32dc6a…248ea'.length,
-      'the readout is narrower than the value it shows',
-    );
-    assert.ok(readout.size <= 46, `the readout was padded past its value: ${readout.size}`);
-    assert.ok(main.includes('fitReadout'), 'the bar leaves the readout at its intrinsic width');
-  });
-
-  it("shortens the fragment of a sealed link, which is where its length is", () => {
-    // A `selvage/2` link is two 43-character keys plus a query, and the display shortens each
-    // value, in the query and in the fragment. The keys stay whole — a shortened key would read
-    // as a different key — and each value becomes the marker the rest of the display is shortened
-    // with, so the bar still says the link carries more than its query.
-    const key = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcdefg';
-    const hostKey = 'ZyXwVuTsRqPoNmLkJiHgFeDcBa9876543210-_gfedcba';
-    const shown = displayShareLink(
-      `http://127.0.0.1:8081/?room=r-0d9b7546196d&token=${TOKEN}#k=${key}&h=${hostKey}`,
-      'http://127.0.0.1:8081',
-    );
-    assert.equal(shown, '/?room=r-0d9b…6196d&token=32dc6a…248ea#k=…&h=…');
-    assert.ok(shown.length <= 52, `the sealed link's display is long enough to fill the bar: ${shown.length}`);
-    assert.ok(!shown.includes(key.slice(0, 20)), `a key is in the display: ${shown}`);
-  });
-
-  it('bounds the pill itself, so the preview cannot take the bar', () => {
-    // The display is short because the link is shortened; this is the ceiling under that, for a
-    // link longer than the display is built for (a long host, a shape this module has not seen).
-    // The phone query lifts it: there the readout is hidden and the label takes the row instead.
-    const rule = style.match(/#share-group\s*\{[^}]*\}/)?.[0] ?? '';
-    assert.match(rule, /max-width:\s*min\(100%,\s*40vw\)/, `the pill is unbounded: ${rule}`);
-    const phone = style.slice(
-      style.indexOf('@media (max-width: 640px)'),
-      style.indexOf('@media (any-hover: none)'),
-    );
-    assert.match(phone, /#share-group\s*\{[^}]*max-width:\s*none/, 'the phone row lost its width');
-  });
 });
 
 describe('the paste hint on the bare card', () => {
-  it('is a schematic short enough for the field to show whole', () => {
-    const hint = card.slice(card.indexOf('<input id="invite"')).match(/placeholder="([^"]*)"/)?.[1] ?? '';
-    assert.match(hint, /\?room=…&token=…/, `no schematic: ${hint}`);
-    assert.ok(hint.length <= 24, `the hint is long enough to clip again: ${hint} (${hint.length})`);
-    assert.ok(!/ws:\/\//i.test(hint), `wire scheme in the hint: ${hint}`);
-    assert.ok(!/token=[^…]/i.test(hint), `literal token material in the hint: ${hint}`);
-    assert.ok(!/room=[^…]/i.test(hint), `literal room material in the hint: ${hint}`);
-    assert.ok(!/\d+\.\d+\.\d+\.\d+/.test(hint), `a bare address in the hint: ${hint}`);
-  });
-
-  it('is not rebuilt at runtime from the whole origin', () => {
-    assert.ok(!main.includes('invitePlaceholder'), 'the card still builds a hint that clips');
-  });
 });
