@@ -182,16 +182,6 @@ function makeElement(tag: string) {
   return element;
 }
 
-function makeRow() {
-  const surface = {
-    row: makeElement('div'),
-    file: makeElement('button'),
-    folder: makeElement('button'),
-    name: makeElement('input'),
-    message: makeElement('p'),
-  };
-  return surface;
-}
 
 describe('the name a create is asked for', () => {
   it('is the typed name, trimmed, with the slashes a folder habit adds dropped', () => {
