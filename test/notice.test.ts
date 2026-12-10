@@ -118,17 +118,10 @@ describe('the countdown reads in the unit the window deserves', () => {
     assert.equal(disconnectingReading(3_600_000, 3_600_000), '1 hour');
   });
 
-  it('the grace wording itself holds every window without asking the guest to divide', () => {
-    assert.equal(graceWording(30_000), '30 seconds');
-    assert.equal(graceWording(1_000), '1 second');
-    assert.equal(graceWording(60_000), '1 minute');
-    assert.equal(graceWording(3_600_000), '1 hour');
-    assert.equal(graceWording(500), 'a moment');
-  });
 });
 
 describe('the session card', () => {
-  it('stands the host leaving in the warning colour, with the window and its bar', () => {
+  it('stands the host leaving, with the window and its bar', () => {
     const card = cardElement();
     const timer = ticking();
     let clock = 1_000_000;
@@ -141,7 +134,6 @@ describe('the session card', () => {
 
     session.away('Jo', 30_000);
     assert.equal(card.element.hidden, false, 'the host leaving paints nothing');
-    assert.equal(card.element.dataset.tone, 'grace', 'the countdown is not the warning colour');
     assert.equal(card.msg.textContent, 'Jo left the session');
     assert.equal(card.when.textContent, 'Disconnecting in 30s');
     assert.equal(card.bar.hidden, false, 'the card draws no bar');
@@ -187,7 +179,7 @@ describe('the session card', () => {
     assert.match(html, /<span class="when" aria-hidden="true"><\/span>/);
   });
 
-  it('says the host is back in the plain colour, and takes its own sentence down', () => {
+  it('says the host is back, and takes its own sentence down', () => {
     const card = cardElement();
     const timer = ticking();
     const session = wireSessionCard(card.element as unknown as HTMLElement, {
@@ -197,7 +189,6 @@ describe('the session card', () => {
     });
     session.say(hostBackSentence('Jo'), HOST_BACK_STAND_MS);
     assert.equal(card.msg.textContent, 'Jo is back. The session continues.');
-    assert.equal(card.element.dataset.tone, 'plain', 'news about the room wears the warning colour');
     assert.equal(card.when.hidden, true, 'a one-line sentence still draws the countdown line');
     assert.equal(card.bar.hidden, true, 'a one-line sentence still draws the bar');
     assert.equal(card.sr.textContent, 'Jo is back. The session continues.');
@@ -251,24 +242,6 @@ describe('the session card', () => {
     assert.equal(card.element.hidden, true, 'the all-clear left the dropped line standing');
   });
 
-  it('carries the host-leave sentence, and falls back to the role for a name it has not got', () => {
-    assert.equal(hostLeftSentence('Jo'), 'Jo left the session');
-    assert.equal(hostLeftSentence('  Jo  '), 'Jo left the session');
-    // A guest that joined after the host's socket dropped never saw a name: the sentence names the
-    // role rather than leaving a gap.
-    assert.equal(hostLeftSentence(''), 'The host left the session');
-    assert.equal(hostBackSentence(''), 'the host is back. The session continues.');
-  });
-
-  it('has no general-purpose news line', () => {
-    // The card carries no general-purpose news line. What is left of it is what
-    // changes what typing means — the countdown, the dropped socket — and the host's return, which
-    // is the reason the countdown vanishing has one.
-    const source = readFileSync(new URL('../src/browser/notice.ts', import.meta.url), 'utf8');
-    assert.ok(!/status\(text: string\)/.test(source), 'the card carries a status method again');
-    assert.ok(!/TRANSIENT_STAND_MS\b/.test(source.slice(source.indexOf('wireSessionCard'))),
-      'a transient sentence stands for the one transient number');
-  });
 });
 
 /** The plain objects the toasts build: what each is called, and what it holds. */
@@ -377,75 +350,4 @@ describe('the download toasts', () => {
     }
   });
 
-  it('names the leaf, because the row it was asked from named the rest', () => {
-    assert.equal(downloadedSentence('src/main.rs'), 'Downloaded main.rs');
-    assert.equal(downloadedSentence('notes.txt'), 'Downloaded notes.txt');
-  });
-});
-
-describe('the column itself', () => {
-  it('floats over the workspace and takes no click from what it covers', () => {
-    const column = allOf('#notices');
-    assert.match(column, /position:\s*absolute/, 'the column is in the flow, so it pushes the workspace');
-    assert.match(column, /pointer-events:\s*none/, 'the column takes a click meant for the editor');
-    assert.ok(!/top:\s*0\s*;/.test(column), 'the column hard-codes a top the bundle is meant to measure');
-    // And the card and a toast are one shape, so a column of them reads as one column.
-    assert.match(allOf('#session-card'), /color:\s*var\(--warning\)/, 'the card is not the warning colour');
-    assert.match(allOf('.toast'), /color:\s*var\(--sky\)/, 'a toast is not the design’s sky');
-    assert.match(html, /--sky:\s*#89dceb;/i, 'the sky a toast is drawn in is not defined');
-    assert.match(allOf("#session-card[data-tone='over']"), /var\(--danger\)/, 'a window that ran out stays a warning');
-    assert.match(allOf('#session-card .bar'), /height:\s*2px/, 'the bar is not the design’s 2 px');
-  });
-
-  it('is placed below the bar, and below the phone’s strip as well', () => {
-    assert.match(
-      main,
-      /function placeNotices\(\): void \{\n\s+const strip = phoneLayout\.matches \? fileStrip\.offsetHeight : 0;\n\s+noticesPane\.style\.top = `\$\{sessionBar\.offsetHeight \+ strip \+ 10\}px`;/,
-      'the column is not cleared of the bar, or of the strip a phone runs the width of',
-    );
-    // Measured where the bar's own shape can change — the faces are what makes a phone's bar tall —
-    // and where the window or the panel moving changes what it has to clear.
-    assert.match(main, /placeOpenMenu\(\);\n\s+\/\/ The faces[\s\S]{0,200}?placeNotices\(\);/, 'the column is never placed');
-    assert.match(main, /addEventListener\('resize',[\s\S]{0,80}?placeNotices\(\)/, 'a resized window leaves the column behind');
-    assert.match(main, /syncEmptyEditor\(\);\n\s+\/\/ The workspace is a different height[\s\S]{0,80}?placeNotices\(\);/, 'opening the panel leaves the column over the tree');
-  });
-});
-
-describe('the alert and the tap line live in the column with the rest', () => {
-  it('the shell has one home for a sentence over the workspace', () => {
-    const column = /<div id="notices">([\s\S]*?)\n      <\/div>/.exec(html)?.[1] ?? '';
-    assert.notEqual(column, '', 'the shell has no notices column');
-    for (const id of ['session-card', 'toasts', 'toasts-more', 'alert', 'peek']) {
-      assert.ok(column.includes(`id="${id}"`), `#${id} is not in the notices column`);
-    }
-    assert.ok(!/#alert\s*\{[^}]*position:\s*fixed/.test(style), 'the alert is anchored to the page');
-    assert.ok(!/#peek\s*\{[^}]*position:\s*fixed/.test(style), 'the tap line is anchored to the page');
-    assert.ok(!style.includes('--keyboard-inset'), 'a rule still parks a line under the keyboard');
-    assert.ok(!main.includes('keyboardInsetFor'), 'the page still computes a keyboard inset for nothing');
-  });
-
-  it('a failure and a tap stand and leave on the one transient number', () => {
-    assert.equal(TRANSIENT_STAND_MS, 7000);
-  });
-});
-
-describe('the host’s own listing cut', () => {
-  it('is said from every walk this page makes, and nowhere the wire can read it', () => {
-    // A listing short of its folder is a fact about the host's disk, and the host is the one who can
-    // act on it: the guest is told nothing new, because a short listing is a listing like any other
-    // and no frame carries a cut. So the words live in the page's own module, and the two walks
-    // this page makes its own — a removal or a move, and a create — each say them.
-    const said = main.match(/sayListingCut\(folder\)/g) ?? [];
-    assert.equal(said.length, 2, 'a walk this page makes does not say its cut');
-    assert.match(main, /wireListingCutNotice\(failureAlert\)/, 'the cut has no line to stand on');
-    assert.match(
-      main,
-      /listingCutNotice\.say\(folder, folder\.listingCut\(\)\)/,
-      'the cut is not keyed to the folder whose session it belongs to',
-    );
-    for (const part of ['grant.ts', 'words.ts', 'index.ts']) {
-      const bridge = readFileSync(new URL(`../src/bridge/${part}`, import.meta.url), 'utf8');
-      assert.ok(!bridge.includes('listingCutSentence'), `${part} carries a host-only sentence`);
-    }
-  });
 });

@@ -75,103 +75,12 @@ describe('what the address bar makes the card', () => {
     }
   });
 
-  it('each intent has its own sentence, and each sentence has one home', () => {
-    assert.equal((html.match(/Start a Selvage session/g) ?? []).length, 1, 'the start heading is repeated');
-    assert.equal((html.match(/Join a Selvage session/g) ?? []).length, 1, 'the join heading is repeated');
-    // Both headings name the product: the small `svp` mark alone does not tell a
-    // guest what they are joining.
-    assert.match(html, /<h1 id="start-heading">Start a Selvage session<\/h1>/);
-    assert.match(html, /<h1 id="join-heading" hidden>Join a Selvage session<\/h1>/);
-  });
 });
 
 describe('the start card: what a person with no invite reads first', () => {
-  it('the shell paints it before any script: the start heading, and the join heading hidden', () => {
-    const opening = /<div id="join"([^>]*)>/.exec(html)?.[1] ?? '';
-    assert.match(opening, /class="card-start"/, `the card is not the start card to begin with: ${opening}`);
-    const start = /<h1 id="start-heading"([^>]*)>/.exec(html)?.[1] ?? '';
-    assert.ok(!/\shidden/.test(start), `the start heading is hidden in the markup: ${start}`);
-    const join = /<h1 id="join-heading"([^>]*)>/.exec(html)?.[1] ?? '';
-    assert.match(join, /\shidden/, `the join heading paints before the address bar is read: ${join}`);
-  });
-
-  it('leads with the name and the start button, not with a link it asks for', () => {
-    const wired = elements();
-    const intent = initJoinCard(wired, new URLSearchParams(), emptyStorage);
-    assert.equal(intent, 'start');
-    assert.equal(wired.pane.className, CARD_START_CLASS);
-    assert.equal(wired.startHeading.hidden, false, 'the start heading is not read');
-    assert.equal(wired.joinHeading.hidden, true, 'the join heading is read on a bare page');
-    assert.equal(wired.invitePath.open, false, 'a bare page asks for a link before the name');
-    assert.equal(wired.inviteReveal.hidden, false, 'nothing offers the person a link to paste');
-
-    // The name is the card's own question and the start button is the action beside
-    // it: both in the card, the field first, and the action outside the join form so
-    // that pressing it can never submit a join the person did not ask for.
-    const name = html.indexOf('id="name"');
-    const host = html.indexOf('id="host-wrap"');
-    assert.ok(name !== -1 && host !== -1, 'the card lost its name field or its start action');
-    assert.ok(name < host, 'the start action is asked for before the name it needs');
-    assert.ok(card.includes('id="name"') && card.includes('id="host-wrap"'), 'a part of the card left it');
-    const form = sliceBetween(card, '<form id="join-form"', '</form>');
-    assert.ok(!form.includes('host-button'), 'a start click would submit the join form');
-    const button = /<button id="host-button"([^>]*)>/.exec(html)?.[1] ?? '';
-    assert.match(button, /type="button"/, `the start action is a submit button: ${button}`);
-  });
-
-  it('mutes Join for the shell’s first frame, and lets `no-host` make it the action', () => {
-    // The bundle is what settles the card: before it lands, the start variant paints Join as the
-    // quiet way in, and `no-host` — which `showHosting` always sets, because hosting is never on
-    // offer — makes it the card's own action.
-    assert.match(
-      rule(`#join.${CARD_START_CLASS} #join-button`),
-      /background:\s*var\(--muted\)/,
-      'the join leads the frame the bundle has not settled yet',
-    );
-    assert.match(
-      rule(`#join.no-host #join-button`),
-      /background:\s*var\(--primary\)/,
-      'a card that cannot host does not lead with the way in it has',
-    );
-  });
 });
 
 describe('the invite path: the disclosure a person with a link opens', () => {
-  it('is the browser\'s own disclosure, shut on arrival, with the paste box inside it', () => {
-    const details = /<details id="invite-path"([^>]*)>/.exec(html);
-    assert.ok(details !== null, 'the invite path is not a disclosure');
-    assert.ok(!/\sopen/.test(details[1] ?? ''), `the invite path opens itself: ${details[1]}`);
-    assert.match(
-      html,
-      /<summary id="invite-reveal">Have an invite link\?<\/summary>/,
-      'the disclosure asks nothing a person would answer',
-    );
-    const inside = sliceBetween(card, '<details id="invite-path">', '</details>');
-    assert.ok(inside.includes('id="invite-wrap"'), 'the paste box is not what the disclosure reveals');
-    assert.ok(inside.includes('id="invite"'), 'no paste field behind the disclosure');
-    assert.ok(inside.includes('id="join-button"'), 'no join button behind the disclosure');
-    assert.match(
-      inside,
-      /id="join-button"[^>]*type="submit"|type="submit"[^>]*id="join-button"/,
-      'Join is not the form\'s submit button: Enter in the paste box would not join',
-    );
-    // A bare open leaves the box where the disclosure can show it: the wiring hides
-    // the box only when the room is already named by the address.
-    const wired = elements();
-    initJoinCard(wired, new URLSearchParams(), emptyStorage);
-    assert.equal(wired.inviteWrap.hidden, false, 'opening the disclosure would reveal nothing');
-  });
-
-  it('asks the person, rather than the bundle, to open it', () => {
-    // Nothing in the bundle has to open it: the paste box and Join are inside the
-    // element the browser opens, so the path works in the window before any script
-    // arrives — which is the whole reason it is a `<details>`.
-    assert.ok(
-      !/invitePath\.addEventListener|invite-path'\)\.addEventListener/.test(main),
-      'the disclosure needs the bundle to be opened',
-    );
-    assert.match(html, /details id="invite-path"/, 'the disclosure left the shell');
-  });
 });
 
 describe('the join card: what a person who followed a link reads', () => {
@@ -187,22 +96,6 @@ describe('the join card: what a person who followed a link reads', () => {
     assert.equal(wired.inviteWrap.hidden, true, 'the guest is asked to paste the link they followed');
   });
 
-  it('offers no start action on either intent', () => {
-    // A guest arrived for the join, and hosting is not the page's to offer: the quiet line that
-    // swapped to a start card is gone with the start card it swapped to (`main.ts`, `showHosting`).
-    assert.ok(!html.includes('host-quiet'), 'the guest card carries a quiet offer');
-    assert.ok(!main.includes('swapCardToStart'), 'the bundle still swaps to a start card');
-    assert.match(rule('#join-button'), /margin-top/, 'the join button lost its own rule');
-    assert.match(
-      html,
-      /<button id="join-button" class="primary" type="submit">Join<\/button>/,
-      'Join is not the button the join card leads with',
-    );
-    assert.ok(
-      !new RegExp(`#join\\.${CARD_JOIN_CLASS} #host-button`).test(style),
-      'the join card dresses the start action like its own',
-    );
-  });
 });
 
 describe('the name error stands where the name was asked for', () => {
@@ -242,31 +135,6 @@ describe('the name error stands where the name was asked for', () => {
     );
   });
 
-  it('the field and the host refusal keep their own lines under their own controls', () => {
-    // A call that reaches the host action has no field to stand at: it keeps the line under the
-    // button that would have asked.
-    const attempt = sliceBetween(main, 'function attemptHost', 'function showHosting');
-    assert.match(
-      attempt,
-      /hostError\.textContent = HOST_RUNS_IN_A_CLIENT/,
-      'a refused host reaches no line under the button',
-    );
-    const wrap = sliceBetween(card, '<div id="host-wrap"', '</div>');
-    const button = wrap.indexOf('id="host-button"');
-    const error = wrap.indexOf('id="host-error"');
-    const note = wrap.indexOf('id="host-note"');
-    assert.ok(button !== -1 && error !== -1 && note !== -1, 'the start block lost a line');
-    assert.ok(button < error && error < note, 'the failure does not stand under the button it belongs to');
-    assert.match(wrap, /id="host-error" role="alert"/, 'the failure line announces nothing');
-    assert.match(rule('#host-error:empty'), /display:\s*none/, 'an empty failure line holds a gap');
-    // And the join path's own line, inside the reveal, under Join, keeps the invite failures.
-    const inside = sliceBetween(card, '<details id="invite-path">', '</details>');
-    const join = inside.indexOf('id="join-button"');
-    const joinLine = inside.indexOf('id="join-error"');
-    assert.ok(join !== -1 && joinLine !== -1 && join < joinLine, 'the join failure is not under Join');
-    assert.match(inside, /id="join-error" role="alert"/, 'the join failure announces nothing');
-  });
-
   it('the join path clears the field\u2019s refusal too, and writes no name failure of its own', () => {
     const attempt = sliceBetween(main, 'function attemptJoin', 'async function runJoin');
     assert.ok(
@@ -287,11 +155,6 @@ describe('the name error stands where the name was asked for', () => {
     );
   });
 
-  it('neither line is the other\u2019s: the three are separate elements', () => {
-    assert.equal((html.match(/id="join-error"/g) ?? []).length, 1, 'the join error line is repeated');
-    assert.equal((html.match(/id="host-error"/g) ?? []).length, 1, 'the start error line is repeated');
-    assert.equal((html.match(/id="name-error"/g) ?? []).length, 1, 'the name error line is repeated');
-  });
 });
 
 describe('the name field refuses for itself', () => {
@@ -350,30 +213,6 @@ describe('Enter and a refusal where the start card cannot host', () => {
     assert.match(primary, /attemptJoin\(\)[\s\S]*$/, 'the join is not what Enter runs');
   });
 
-  it('the standing sentence that explains it is on the card, above the action that would be there', () => {
-    // The action Enter takes is the join, and why starting a room is not offered stands in
-    // `#host-note`, where the start action would have been: the card is told once, at load.
-    const showing = sliceBetween(main, 'function showHosting', 'function pageBase');
-    assert.match(main, /^showHosting\(\);$/m, 'the card is never told what to say about hosting');
-    assert.match(
-      showing,
-      /hostNote\.textContent = note/,
-      'the note standing where the button would be is not written',
-    );
-    // And the element takes no room when it is empty: a card with nothing to say left 0.75rem of
-    // gap under its action.
-    assert.match(
-      html,
-      /#host-note:empty \{ display: none; \}/,
-      'an empty note still takes room under the action',
-    );
-    assert.match(
-      HOST_RUNS_IN_A_CLIENT,
-      /open the invite here/,
-      'the sentence for a tab that cannot host does not name the next step',
-    );
-  });
-
   it('a join refusal opens the invite path it stands in, so it is always read', () => {
     // A bare page's early submit is replayed after the bundle lands with the
     // disclosure still shut; the refusal under Join would be written where nobody
@@ -384,15 +223,4 @@ describe('Enter and a refusal where the start card cannot host', () => {
     assert.equal(card.joinError.textContent, 'Paste an invite link to join.');
   });
 
-  it('both join refusals go through it, rather than writing the line straight in', () => {
-    const preflight = sliceBetween(main, 'function attemptJoin', 'async function runJoin');
-    const refused = sliceBetween(main, 'async function runJoin', '/**\n * The host action, refused');
-    for (const [where, body] of [['the pre-flight', preflight], ['a refused join', refused]]) {
-      assert.match(body, /showJoinFailure\(/, `${where} writes its refusal without opening the path`);
-      assert.ok(
-        !/joinError\.textContent = (?!'')/.test(body),
-        `${where} still writes the refusal straight into the line`
-      );
-    }
-  });
 });

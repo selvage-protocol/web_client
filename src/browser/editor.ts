@@ -255,6 +255,12 @@ export class MonacoBinding implements EditorHost {
   private readonly dropped = new Set<string>();
   /** The grant as last read, so a path the host took out of it is noticed here (`followGrant`). */
   private granted: Set<string>;
+  /**
+   * The room's open-document set as a set, held until a room event moves the set it came from.
+   * The engine hands back a fresh sorted array per `documents()` call, so asking once per listed
+   * path (the tree's mark key) re-derives and re-sorts the whole set per path.
+   */
+  private roomDocuments: Set<string> | undefined;
   /** The room-gone reason once the session has ended terminally, if it has. */
   private terminalReason: string | undefined;
   /** Whether this window has already been told it is a viewer (`§13.4`). */
@@ -631,6 +637,7 @@ export class MonacoBinding implements EditorHost {
   private forgetListing(): void {
     this.listing = undefined;
     this.levels = undefined;
+    this.roomDocuments = undefined;
   }
 
   /**
@@ -654,7 +661,8 @@ export class MonacoBinding implements EditorHost {
    * looking at it. Both roles receive the same report, so the dot means the same thing on both.
    */
   isOpenInRoom(path: string): boolean {
-    return this.engine.documents().includes(path);
+    this.roomDocuments ??= new Set(this.engine.documents());
+    return this.roomDocuments.has(path);
   }
 
   /** Whether this window holds the path's text, from the room's replica. */

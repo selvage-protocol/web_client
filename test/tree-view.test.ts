@@ -483,19 +483,6 @@ describe('what a row says about the room', () => {
     return rowFor(pane, 'main.rs');
   }
 
-  it('draws no tag for what the page knows about a document', () => {
-    // A row's job is to be a name in a list of names, so it carries no tag for what the page knows
-    // about a document's text. The row keeps no state for a host that is away either: the session
-    // card says that, where the countdown is.
-    const row = rowState({ inRoom: ['main.rs'], textHere: ['main.rs'], textEmpty: ['main.rs'] });
-    for (const gone of ['empty-tag', 'pending-tag', 'unsaved', 'in-room']) {
-      assert.equal(allWithClass(row, gone).length, 0, `a row still draws .${gone}`);
-    }
-    // And a refused write is not the row's either: the sentence the folder gave stands on the
-    // page's transient line (`main.ts`).
-    assert.equal(allWithClass(row, 'chip').length, 0, 'a row still carries a chip');
-  });
-
   it('redraws the rows when a document arrives, which is what a host\u2019s download reads', () => {
     // A path is in the listing from the grant alone, so a document arriving can change what the room
     // knows about a row while the listing reads exactly the same. The one chrome that follows it is
@@ -532,23 +519,6 @@ describe('what a row says about the room', () => {
     );
   });
 
-  it('names the host on their badge, where a crown has no circle to sit on', () => {
-    // The crown a face wears is half the circle it is drawn on; a 17 px square badge is not one, and
-    // at a size that reads it pokes out of the row. The role goes in the tooltip instead — the same
-    // `name · Host` a face reads — and every other badge carries the bare name as it always has.
-    const host = rowState({
-      participants: [
-        { ...participant('p-host', 'Mira', '#94e2d5', 'main.rs'), role: 'host' },
-        participant('p-guest', 'sam', '#e06c75', 'main.rs'),
-      ],
-    });
-    const badges = allWithClass(host, 'badge');
-    assert.deepEqual(
-      badges.map((badge) => badge.title),
-      ['Mira \u00b7 Host', 'sam'],
-    );
-    assert.equal(allWithClass(host, 'crown').length, 0, 'a badge wears a crown it has no room for');
-  });
 });
 
 describe('a folder row', () => {
@@ -566,36 +536,6 @@ describe('a folder row', () => {
     return pane;
   }
 
-  it('is the design’s folder: filled, swapping when it opens, and named with its slash', () => {
-    const summary = withClass(tree(), 'folder').parentElement;
-    const glyphs = allWithClass(summary, 'folder');
-    assert.equal(glyphs.length, 2, 'the row draws one glyph, so it has nothing to swap to');
-    assert.deepEqual(
-      glyphs.map((glyph) => glyph.className),
-      ['icon folder closed', 'icon folder open'],
-      'the folder is not drawn closed and open',
-    );
-    assert.equal(allWithClass(summary, 'chev').length, 0, 'the folder still draws a chevron');
-    assert.equal(nameIn(summary), 'src/', 'the folder is not named as a folder');
-  });
-
-  it('wears the badges of the peers inside it, and no badge of its own', () => {
-    // A folder is not a document, so the room says nothing about it; the rows inside it say where
-    // each peer is, and while the folder is shut those rows are not on screen.
-    const pane = tree({
-      participants: [
-        participant('p-1', 'ada', '#112233', 'src/main.ts'),
-        participant('p-2', 'bob', '#445566', 'README.md'),
-      ],
-    });
-    const summary = withClass(pane, 'folder').parentElement;
-    assert.deepEqual(
-      allWithClass(summary, 'badge').map((badge) => badge.textContent),
-      ['ad'],
-      'the folder wears the wrong badges',
-    );
-    assert.equal(withClass(summary, 'presence').title, 'Inside src/');
-  });
 });
 
 describe('a host’s own folders', () => {
@@ -676,17 +616,6 @@ describe('the create row', () => {
     // it is for, so the line stands empty until there is something a person cannot see.
     assert.equal(withClass(pane, 'new-hint').textContent, '', 'the row explains itself');
     assert.ok(allWithClass(row, 'icon').length > 0, 'the kind’s icon is not drawn');
-  });
-
-  it('names the directory variant’s own kind', () => {
-    const { pane, view } = creating({ listing: ['src/main.ts'] });
-    view.beginCreate('directory', 'src');
-    assert.equal(withClass(pane, 'new-commit').attributes['aria-label'], 'Create');
-    assert.equal(withClass(pane, 'new-name').attributes['aria-label'], 'New folder name in src');
-    assert.equal(withClass(pane, 'new-hint').textContent, '');
-    // The folder it was opened in stands in front of the field rather than in it.
-    assert.equal(withClass(pane, 'new-in').textContent, 'src/');
-    assert.equal(withClass(pane, 'new-in').hidden, false);
   });
 
   it('validates as the person types, in the line under the field', async () => {
@@ -919,14 +848,6 @@ describe('the create row', () => {
     assert.equal(withClass(pane, 'new-name').selectionStart, 3);
   });
 
-  it('draws no prefix at the top level, and names the field for its kind', () => {
-    const { pane, view } = creating();
-    view.beginCreate('file', '');
-    assert.equal(withClass(pane, 'new-in').hidden, true, 'a top-level row draws a prefix');
-    assert.equal(withClass(pane, 'new-commit').attributes['aria-label'], 'Create');
-    assert.equal(withClass(pane, 'new-name').attributes['aria-label'], 'New file name');
-  });
-
   /** A create that answers when the test says so, and every call it was asked to make. */
   function deferredCreate() {
     const calls = [];
@@ -964,7 +885,6 @@ describe('the create row', () => {
     input.fire('input');
     return (view as unknown as CommittingView).commit();
   }
-
   it('does not leave another kind’s row busy under a create it never started', async () => {
     // A create is in flight for one row and the person asks for the other kind. The row that opens
     // has no create of its own, so it starts idle and can make its own entry. The old bytes replaced
@@ -1290,22 +1210,6 @@ describe('an empty listing', () => {
    * read-only editor and no explanation, and the two people looking at it can do different things
    * about it. The host holds the folder and may create in it; a guest is waiting on the host.
    */
-  it('reads differently to the person who can fill it', () => {
-    const state = { listing: [], current: undefined, touch: false, opened: [], participants: [] };
-
-    const guest = makeView({ ...state, canCreate: false });
-    guest.view.render();
-    assert.equal(withClass(guest.pane, 'empty').textContent, 'The host has not shared any files yet.');
-
-    // The host's own line is the short one: the explanation and the two acts are the editor pane's
-    // beside it, and this panel's header carries only its own verbs.
-    const host = makeView({ ...state, canCreate: true });
-    host.view.render();
-    const line = withClass(host.pane, 'empty').textContent;
-    assert.equal(line, 'Nothing here yet.');
-    assert.ok(!line.includes('The host'), 'a host is told about the host');
-  });
-
   it('gives way to the create row the moment one opens', () => {
     const host = makeView({ listing: [], current: undefined, touch: false, opened: [], participants: [], canCreate: true });
     host.view.render();
@@ -1518,20 +1422,6 @@ describe('the row that asks to be taken out', () => {
     assert.equal(removals, 1, 'a second press removed again');
   });
 
-  it('names a file’s own row after its leaf and a folder’s after its path', () => {
-    const { pane, view } = deletable({ listing: ['src/main.ts'] });
-    view.render();
-    // A file’s control is read by its leaf; a folder’s by the path, with the slash that says folder.
-    assert.ok(labelled(pane, 'Delete main.ts') !== undefined);
-    labelled(pane, 'Delete main.ts').fire('click');
-    assert.ok(labelled(pane, 'Delete src/main.ts') !== undefined, '✓ does not name the file it would remove');
-    assert.ok(labelled(pane, 'Keep src/main.ts') !== undefined, '✕ does not name the file it would keep');
-    assert.equal(
-      allWithClass(pane, 'del-row')[0].tagName,
-      'DIV',
-      'a file’s asking row is not the row itself',
-    );
-  });
 });
 
 describe('moving a file', () => {

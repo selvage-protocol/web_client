@@ -60,7 +60,7 @@ until last="$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' "$base/" 2>&1
 done
 
 echo "=== types: every file in dist/, served with the type the table gives it ==="
-node scripts/check-content-types.mjs "$base" || fail "the served media types are not the page's table"
+node scripts/check-content-types.mjs "$base" "$dist" || fail "the served media types are not the page's table"
 
 echo "=== bytes: what is served is what dist/ holds ==="
 same() {
@@ -73,16 +73,22 @@ same() {
 }
 
 same / index.html
-same /app.js app.js
-same /site.webmanifest site.webmanifest
+
+# Every file the bundle carries, byte for byte. Comparing only the shell, the entry
+# chunk and one hashed chunk let a stale or partial deploy of a worker, a stylesheet
+# or any other file pass on a 200 with the right type, which is the failure the bytes
+# group exists to catch.
+while IFS= read -r -d '' file; do
+    rel="${file#"$dist"/}"
+    same "/$rel" "$rel"
+done < <(find "$dist" -type f -print0 | sort -z)
 
 # A content-hashed chunk, named by the bundle the image carries rather than by this
 # script: its name is the hash of its bytes, so it cannot change under that name. An
 # extraction that found nothing would otherwise report the page clean without having
-# read it.
+# read it. The headers group below reads this one chunk by name.
 chunk="$(grep -o 'lang-[A-Za-z0-9_-]\{8,\}\.js' "$dist/app.js" | head -n 1 || true)"
 [ -n "$chunk" ] || fail "dist/app.js names no content-hashed chunk, so it is not the bundler's output"
-same "/$chunk" "$chunk"
 
 echo "=== headers: the cache policy the name carries, and the hardening ==="
 headers() {

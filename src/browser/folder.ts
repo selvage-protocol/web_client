@@ -172,8 +172,6 @@ export type FolderPick =
 /** The picker's own id, so the browser reopens where the person last chose. */
 const PICKER_ID = 'selvage';
 
-/** The id the picker asks with, for the page's own tests. */
-export const FOLDER_PICKER_ID = PICKER_ID;
 
 /** The picker options this module always asks with: a room writes back, so read and write. */
 export const FOLDER_PICKER_OPTIONS = { mode: 'readwrite', id: PICKER_ID } as const;

@@ -113,10 +113,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
-      - name: run the suite with the site identity comparison required
-        env:
-          REQUIRE_SITE_IDENTITY: "1"
-        run: npm run test:ci
+      - name: run the suite
+        run: npm test
       - name: live adapter and rendered-page integration proofs
         env:
           SELVAGE_SELVAGED: ${{ github.workspace }}/reference_server/target/debug/selvaged

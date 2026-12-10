@@ -42,7 +42,11 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'compose.yaml'
-      - 'dist/**'
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/build.mjs'
+      - 'scripts/dist-icons.mjs'
+      - 'tsconfig.json'
       - 'packaging/**'
       - 'package.json'
       - 'scripts/release-tags.sh'
@@ -70,7 +74,7 @@ jobs:
   container:
     # `docker build`, `docker run` under the hardening a public deployment needs, and
     # the assertions of `scripts/check-page.sh` — every file's media type, the bytes
-    # against the committed `dist/`, the headers, and the shape (a write refused,
+    # against the image's own built `dist/`, the headers, and the shape (a write refused,
     # `/meta` and `/session` 404 with no `SELVAGE_SERVER`) — plus the relay: two runs with
     # `SELVAGE_SERVER` set (an upstream that answers and one whose name does not resolve),
     # and `scripts/check-relay.mjs` against a real server behind the page, reading `/meta`

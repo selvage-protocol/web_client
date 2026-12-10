@@ -2,7 +2,12 @@
  * The relay proof: `/meta`, the WebSocket upgrade and a seated room, read at the page's
  * own origin.
  *
- *   node scripts/check-relay.mjs <base-url>
+ *   node scripts/check-relay.mjs <base-url> [dist-dir]
+ *
+ * The page served at `/` is compared byte for byte against `dist/index.html`:
+ * in the local `dist/` by default, or in the named tree, which is how the
+ * smoke names the tree it extracted from the built image (`dist/` is built in
+ * the image and not committed).
  *
  * `scripts/container-smoke.sh` runs the page image with `SELVAGE_SERVER` naming a server
  * and then runs this against the port the page publishes. Three things the relay's whole
@@ -21,6 +26,10 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { join } from 'node:path';
+
+import { WIRE_VERSION } from '../src/engine/envelope.ts';
 
 const base = (process.argv[2] ?? '').replace(/\/+$/, '');
 if (base === '') {
@@ -32,9 +41,23 @@ if (typeof WebSocket !== 'function') {
   process.exit(2);
 }
 const waitMs = Number(process.env.RELAY_CHECK_WAIT_MS ?? 15000);
-const wire = 'selvage/2';
+const wire = WIRE_VERSION;
 const origin = new URL(base);
-const wsBase = `ws://${origin.host}`;
+// The socket and the `/meta` read have to land on the same origin: a base over https
+// dials the socket over wss to the TLS port, and a base carrying a path would put the
+// two halves on different servers, since only the read keeps the prefix. Both halves
+// are therefore derived from this one origin, and a path is refused outright.
+if (origin.protocol !== 'http:' && origin.protocol !== 'https:') {
+  console.error(`check-relay.mjs wants an http:// or https:// base, got ${base}`);
+  process.exit(2);
+}
+if (origin.pathname !== '' && origin.pathname !== '/') {
+  console.error(`check-relay.mjs wants an authority-only base with no path, got ${base}`);
+  process.exit(2);
+}
+const wsScheme = origin.protocol === 'https:' ? 'wss' : 'ws';
+const wsBase = `${wsScheme}://${origin.host}`;
+const plainRequest = origin.protocol === 'https:' ? httpsRequest : httpRequest;
 
 function fail(message) {
   console.error(message);
@@ -138,7 +161,7 @@ function upgrade() {
       () => reject(new Error('the upgrade was not answered within the deadline')),
       waitMs,
     );
-    const client = httpRequest({
+    const client = plainRequest({
       host: request.hostname,
       port: request.port,
       path: request.pathname,
@@ -193,9 +216,28 @@ if (!Array.isArray(body.wire_versions) || !body.wire_versions.includes(wire)) {
 if (!Array.isArray(body.capabilities)) {
   fail(`/meta advertises capabilities ${JSON.stringify(body.capabilities)}, want a list`);
 }
+// The relay's session location times out an idle upstream read at 300s
+// (`packaging/relay.conf.template`), so a server advertising a ping interval past
+// that loses its seated sockets every timeout even though the room itself is fine.
+// The reference server advertises 30s and clears it by ten times.
+const pingIntervalMs = body.keepalive?.ping_interval_ms;
+if (
+  typeof pingIntervalMs !== 'number'
+  || !Number.isFinite(pingIntervalMs)
+  || pingIntervalMs <= 0
+  || pingIntervalMs > 300_000
+) {
+  fail(
+    `/meta advertises keepalive.ping_interval_ms ${JSON.stringify(pingIntervalMs)}, want a positive number at most 300000 (the relay's 300s read timeout)`,
+  );
+}
 console.log(`meta ok: ${body.server} via ${base}/meta, ${wire}, content-type application/json`);
 
-const shell = readFileSync(new URL('../dist/index.html', import.meta.url));
+const shell = readFileSync(
+  process.argv[3] === undefined
+    ? new URL('../dist/index.html', import.meta.url)
+    : join(process.argv[3], 'index.html'),
+);
 if (shell.length === 0) {
   fail('dist/index.html is empty, so this check would compare nothing');
 }
@@ -206,7 +248,7 @@ if (page.status !== 200) {
 if (!page.body.equals(shell)) {
   fail(
     `${base}/ did not answer this bundle's dist/index.html byte for byte `
-    + `(${page.body.length} bytes, want ${shell.length}), so the relay is not serving the page this checkout built`,
+    + `(${page.body.length} bytes, want ${shell.length}), so the relay is not serving the page the image carries`,
   );
 }
 console.log(`one origin: ${base}/ is this bundle's dist/index.html, ${shell.length} bytes, and /meta is the relayed server's`);

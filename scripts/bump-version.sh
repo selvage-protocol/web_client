@@ -30,16 +30,12 @@
 #                             `packages`.
 #   src/browser/client-id.ts  the identity the page sends as `session.hello`'s
 #                             `client`, `web_client/<version>`; a release that moves
-#                             this and not the manifest is red in
-#                             `test/client-identity.test.ts`.
-#   dist/app.js               the generated bundle, which carries that identity.
+#                             this and not the manifest ships a page naming a stale
+#                             version.
 #
-# The fourth is why this is a script rather than a few edits the caller could make
-# itself: `dist/` is committed and `scripts/check-dist.sh` asserts that a build
-# reproduces the commit, so a bump that left the bundle naming the previous version
-# would make this repository's own gate red. The build
-# runs here instead, once, and every file the run moved is reported — a file that had
-# fallen behind is named and repaired, never skipped.
+# `dist/` is generated at build time and not committed, so the bundle picks the
+# new identity up from `client-id.ts` on the next build; every file the run moved
+# is reported — a file that had fallen behind is named and repaired, never skipped.
 set -euo pipefail
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -52,7 +48,6 @@ export TMPDIR="$repo_root/.tmp"
 manifest="package.json"
 lockfile="package-lock.json"
 identity="src/browser/client-id.ts"
-bundle="dist/app.js"
 work="$TMPDIR/bump-version"
 
 note() {
@@ -138,12 +133,10 @@ if [ "$dry_run" = true ]; then
     exit 0
 fi
 
-# ---- set it, then rebuild the bundle ------------------------------------------------------
+# ---- set it ---------------------------------------------------------------------
 
-for tool in node npm magick; do
-    command -v "$tool" > /dev/null 2>&1 ||
-        die "$tool is not on PATH; the manifests are written with node and the bundle's icons are rendered with ImageMagick 7's magick"
-done
+command -v node > /dev/null 2>&1 ||
+    die "node is not on PATH; the manifests are written with node"
 
 # Fresh scratch every run. A leftover copy from an earlier run would be restored in
 # place of this one, and `cp -r` into an existing directory nests it.
@@ -152,19 +145,12 @@ mkdir -p "$work"
 
 # Everything from the first write on is put back if anything fails, so a run that fails
 # leaves the tree as it found it and a caller that tries again starts from the version it
-# started from rather than from three files further along. The bundle is restored too,
-# because `npm run build` empties `dist/` before it fills it again and a build that fails
-# halfway leaves it in neither state.
+# started from rather than from three files further along.
 kept="$work/kept"
 mkdir -p "$kept"
 cp -- "$manifest" "$kept/manifest"
 cp -- "$lockfile" "$kept/lockfile"
 cp -- "$identity" "$kept/identity"
-kept_dist=false
-if [ -d dist ]; then
-    kept_dist=true
-    cp -r dist "$kept/dist"
-fi
 
 writes_started=false
 put_everything_back() {
@@ -175,19 +161,15 @@ put_everything_back() {
     cp -- "$kept/manifest" "$manifest"
     cp -- "$kept/lockfile" "$lockfile"
     cp -- "$kept/identity" "$identity"
-    rm -rf dist
-    if [ "$kept_dist" = true ]; then
-        cp -r "$kept/dist" dist
-    fi
-    note "the run failed, so $manifest, $lockfile, $identity and dist/ are as they were"
+    note "the run failed, so $manifest, $lockfile and $identity are as they were"
     return 0
 }
 trap put_everything_back EXIT
 
-# `path<TAB>sha256` for every file whose bytes this script owns: the three it writes and
-# the generated tree. Compared afterwards rather than asked of git, so a checkout that
-# was already dirty reports only what this run moved — a file that was behind shows up
-# here as moved, rather than passing for one already at the version.
+# `path<TAB>sha256` for every file whose bytes this script owns. Compared afterwards
+# rather than asked of git, so a checkout that was already dirty reports only what
+# this run moved — a file that was behind shows up here as moved, rather than passing
+# for one already at the version.
 snapshot() {  # snapshot <out>
     local out="$1" file
     : > "$out"
@@ -195,9 +177,6 @@ snapshot() {  # snapshot <out>
         [ -f "$file" ] || continue
         sha256sum -- "$file" | awk -v OFS='\t' '{ print $2, $1 }' >> "$out"
     done
-    if [ -d dist ]; then
-        find dist -type f -exec sha256sum {} + | awk -v OFS='\t' '{ print $2, $1 }' >> "$out"
-    fi
     return 0
 }
 
@@ -237,27 +216,6 @@ sed -i "s|^export const CLIENT_ID = \"web_client/.*\";\$|export const CLIENT_ID 
 [ "$(manifest_version)" = "$next" ] || die "$manifest did not take $next"
 [ "$(lockfile_version)" = "$next"$'\n'"$next" ] || die "$lockfile did not take $next"
 [ "$(identity_version)" = "$next" ] || die "$identity did not take $next"
-
-# `npm ci` is what CI installs with, and it is a network install, so it runs only when
-# there is nothing here to build with already.
-if [ ! -x node_modules/.bin/esbuild ] || [ ! -d node_modules/monaco-editor ]; then
-    printf 'bump-version.sh: no usable node_modules; running npm ci\n'
-    npm ci --no-audit --no-fund || die "npm ci failed"
-fi
-
-# Quiet on success: the build lists the whole bundle, and what a caller needs back is
-# which files moved.
-if ! npm run build > "$work/build.log" 2>&1; then
-    cat "$work/build.log" >&2
-    die "npm run build failed, so $bundle is stale while the three files above are not; fix the build and run this again"
-fi
-
-# The identity as a page carries it. The trailing character that is not a digit or a
-# dot is what keeps `web_client/0.5.1` from matching a bundle built for `0.5.10`.
-identity_re="web_client/${next//./\\.}([^0-9.]|\$)"
-if [ ! -f "$bundle" ] || ! grep -qE -- "$identity_re" "$bundle"; then
-    die "$bundle does not carry web_client/$next after a build"
-fi
 
 snapshot "$work/after"
 mapfile -t changed < <(changed_paths "$work/before" "$work/after")

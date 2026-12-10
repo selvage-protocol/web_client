@@ -28,16 +28,13 @@ image listens on 8080 and `compose.yaml` publishes it on 80 — see
 When you change a dependency, `npm install --no-audit --no-fund` writes the lockfile.
 
 The checks a commit has to be green on run the same way: `npm run typecheck` reads the page's
-TypeScript, and `npm run test:ci` is the suite CI gates on — `node --test` over the
-`test/*.test.ts` files. The plain `npm test` hands `node --test` the directory instead, so run
-`test:ci` when what you want is what CI runs.
+TypeScript, and `npm test` is the suite CI gates on — `node --test` over the `test/` directory.
 
 The [public contract workflow](.github/workflows/public-contracts.yml) compares this candidate's
 engine, bridge, CRDT pins, and release guard with their public canonical sources. It records the
 exact Git revisions. The checker code is pinned independently of the canonical specification and
 VS Code data, which follow public `main` and are resolved once per run. Its scheduled/manual
-integration job builds a fresh public server, requires
-the sibling site's mark comparison, and runs the live adapter and rendered-page proofs on loopback.
+integration job builds a fresh public server and runs the live adapter and rendered-page proofs on loopback.
 These are automated tests, not evidence of human acceptance. Reproduce the live proofs with:
 
 ```sh

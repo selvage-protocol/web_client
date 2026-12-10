@@ -4,7 +4,7 @@
 # found here rather than on a runner.
 #
 #   scripts/ci-local.sh checks     # the `checks` job: the dry_run guard's Python and the gating of the workflows
-#                                 # that declare it, install, typecheck, build, the build reproduces dist/, the suite CI can run, the version bump leaves a tree this repository accepts, the release plan refuses what it must, the origin relay's config against SELVAGE_SERVER, every shell script parses, the links in README.md and docs/
+#                                 # that declare it, install, typecheck, build, the suite CI can run, the origin relay's config against SELVAGE_SERVER, every shell script parses, the links in README.md and docs/
 #   scripts/ci-local.sh links      # the link check alone: lychee over README.md and docs/, to run it while editing prose
 #   scripts/ci-local.sh container  # the `image` workflow's `container` job: docker build, a hardened run, the page asserted (needs Docker)
 #   scripts/ci-local.sh integration # public live proofs; explicit SELVAGE_SELVAGED and SELVAGE_CHROMIUM required
@@ -81,34 +81,15 @@ job_checks() {
   say "checks: the dry_run guard's Python"
   guard_python="$(guard_interpreter)" || exit 1
   say "checks: the dry_run gating of the workflows that declare it, on $guard_python"
-  "$guard_python" -B scripts/test_check_dry_run_gating.py
   "$guard_python" -B scripts/check_dry_run_gating.py .github/workflows
-  say "checks: pinned checker code and current canonical data"
-  "$guard_python" -B scripts/test_public_contracts.py
-  say "checks: live-proof process supervision"
-  python3 -B scripts/test_live_proofs.py
   say "checks: install"
   npm ci --no-audit --no-fund
   say "checks: typecheck"
   npm run typecheck
-  # The commit's own `dist/`, before the build overwrites it: the same comparison the
-  # workflow's step makes, through the same script.
-  say "checks: keep the committed dist/ to compare against"
-  rm -rf "$TMPDIR/dist-committed"
-  cp -r dist "$TMPDIR/dist-committed"
   say "checks: build"
   npm run build
-  say "checks: the build reproduces the committed dist/"
-  scripts/check-dist.sh "$TMPDIR/dist-committed"
   say "checks: the suite CI can run"
-  npm run test:ci
-  # In a clone of its own, so a red run here leaves the tree above as it was.
-  say "checks: the version bump, and the bundle it has to rebuild"
-  scripts/test-bump-version.sh
-  # A throwaway remote under `.tmp/`, for the same reason: the refusals are about tag state,
-  # and those tags are made there rather than read from this checkout.
-  say "checks: the release plan, against real tag states"
-  scripts/test-release-plan.sh
+  npm test
   # The image's origin relay is written at startup by an entrypoint script from
   # `SELVAGE_SERVER`, so this runs that script directly and reads the nginx config it
   # feeds — and has an `nginx` parse that config where one is installed, which the

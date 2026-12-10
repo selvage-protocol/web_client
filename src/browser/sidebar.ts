@@ -22,8 +22,6 @@ export const PANE_MIN_PX = 320;
 /** How much one arrow key moves it, and how much Shift does. */
 export const KEY_STEP_PX = 16;
 export const KEY_STEP_LARGE_PX = 64;
-/** Below this width the panel's own contents change shape (a container query in the shell). */
-export const NARROW_WIDTH_REM = 18;
 
 /** Where the width is remembered. One key, per browser. */
 export const SIDEBAR_STORAGE_KEY = 'selvage.sidebar';
@@ -99,10 +97,6 @@ export function nextWidth(
   }
 }
 
-/** How wide the panel is in rem, for the `aria-valuenow`-style readouts a separator carries in px. */
-export function toRem(px: number, remPx: number): number {
-  return px / remPx;
-}
 
 export interface SidebarElements {
   /** The column that is resized. */

@@ -9,15 +9,12 @@ name: release
 #      That is the invariant that makes a second click safe: a bump that reached `main`
 #      while its tag was never created leaves the manifest naming a version with no tag, and
 #      a re-dispatch must refuse rather than compute the version after it and release twice
-#      (`scripts/release-plan.sh` owns both refusals, and `scripts/test-release-plan.sh`
-#      covers them).
+#      (`scripts/release-plan.sh` owns both refusals).
 #   2. computes the target version with `scripts/bump-version.sh "$bump" --dry-run` and
 #      refuses a target whose tag already exists.
 #   3. with `dry_run`, stops there and prints what it would have done.
-#   4. runs `scripts/bump-version.sh "$bump"`, which moves the version in the four files that
-#      carry it **and rebuilds the committed bundle** — `dist/` is committed and the checks
-#      assert a build reproduces it, so a bump that left the bundle behind would make the
-#      commit this job pushes red.
+#   4. runs `scripts/bump-version.sh "$bump"`, which moves the version in the three files
+#      that carry it. `dist/` is not committed: the image builds it from these sources.
 #   5. runs this repository's own gate, `scripts/ci-local.sh checks`, which is the same set of
 #      commands `.github/workflows/ci.yml` runs on a pull request — the `dry_run` guard among
 #      them, which is Python and reads the workflows back, so the step below installs the
@@ -138,7 +135,7 @@ jobs:
           set -euo pipefail
           printf 'dry run: nothing was written, committed, tagged or published.\n'
           printf '  package.json is at %s, and its tag is on the remote\n' "$CURRENT"
-          printf '  would bump to %s with scripts/bump-version.sh, rebuilding the committed dist/\n' "$VERSION"
+          printf '  would bump to %s with scripts/bump-version.sh\n' "$VERSION"
           printf '  would commit "chore(bump): release %s" as the owner and push it to main\n' "$VERSION"
           printf '  would run scripts/ci-local.sh checks before that push\n'
           printf '  would create and push v%s\n' "$VERSION"
