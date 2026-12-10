@@ -18,6 +18,8 @@ import { metaUrl } from '../src/engine/index.ts';
 import { CLIENT_ID } from '../src/browser/client-id.ts';
 import { MonacoBinding } from '../src/browser/editor.ts';
 import { nativeWebSocketFactory } from '../src/browser/transport.ts';
+import { schemeMatchBase } from '../src/browser/servers.ts';
+import { WIRE_VERSION } from '../src/engine/envelope.ts';
 
 /** Where the demo's page, `/meta` and `/session` are answered from, one origin. */
 const DEMO_BASE = 'wss://selvage-demo.dontblameme.dev';
@@ -107,10 +109,16 @@ function check(name, condition) {
 check('proof targets the TLS endpoint', BASE.startsWith('wss://'));
 const meta = metaUrl(BASE);
 check(`meta derives to https (${meta})`, meta.startsWith('https://'));
+// The rule itself, exercised on the page's own function rather than on this script's
+// derived strings: removing the scheme-match at the join would leave the checks above
+// green, so the conversion and its meta derivation are asserted here directly.
+const matched = schemeMatchBase('ws://plain.invalid:8080', 'https:');
+check(`scheme-match upgrades ws to wss (${matched})`, matched.startsWith('wss://'));
+check(`scheme-matched meta derives to https (${metaUrl(matched)})`, metaUrl(matched).startsWith('https://'));
 
 // The real `/meta` check over https: reachable, and it names the wire this client speaks.
 const metaDoc = await fetchMeta(BASE);
-check('https /meta answers with selvage/2', (metaDoc.wire_versions ?? []).includes('selvage/2'));
+check(`https /meta answers with ${WIRE_VERSION}`, (metaDoc.wire_versions ?? []).includes(WIRE_VERSION));
 
 // Host over wss, through the proxy to the same selvaged. `§7.1` seals the room state from the
 // host's listing, so the tree is walked before the mint.

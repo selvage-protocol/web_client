@@ -34,6 +34,120 @@ refuse() {
     printf 'SELVAGE_SERVER: %s\n' "$(printf '%s' "$1" | tr -c '[:print:]' '?')" >&2
     exit 1
 }
+# The character checks below settle the shape only loosely: a bracketed value of hex
+# digits and colons is not yet an IPv6 address (`12345::` passes it), and a dotted
+# all-numeric host is not yet an IPv4 address (`999.999.999.999` passes it). The three
+# validators here settle the structure, so what reaches `proxy_pass` is a host nginx's
+# resolver will read as the address that was named.
+# Whether $1 is a dotted quad: four decimal octets, each 0-255. Splitting on '.' with a
+# non-whitespace IFS keeps empty fields, so a leading, trailing or doubled dot is an
+# empty octet and fails here rather than vanishing.
+valid_ipv4() {
+    case "$1" in
+        .* | *.) return 1 ;;
+    esac
+    v4_old_ifs=$IFS
+    IFS=.
+    set -f
+    # shellcheck disable=SC2086 -- splitting on '.' is the walk; globbing is off.
+    set -- $1
+    set +f
+    IFS=$v4_old_ifs
+    [ "$#" -eq 4 ] || return 1
+    for v4_part in "$@"; do
+        case "$v4_part" in
+            "" | *[!0-9]*) return 1 ;;
+        esac
+        [ "${#v4_part}" -le 3 ] || return 1
+        # Leading zeros are decimal here, never octal.
+        while case "$v4_part" in 0?*) true ;; *) false ;; esac; do
+            v4_part=${v4_part#0}
+        done
+        [ "$v4_part" -le 255 ] || return 1
+    done
+}
+
+# Whether $1 is an IPv6 address: groups of 1-4 hex digits, eight of them, or fewer
+# around one `::` compression, with an optional dotted-quad tail counting as two
+# groups. The walk splits on ':' the same way `valid_ipv4` splits on '.', so the
+# empty fields a `::` leaves are visible and counted by the compression rule.
+valid_ipv6() {
+    v6_addr=$1
+    case "$v6_addr" in
+        *:::*) return 1 ;;
+        :[!:]*) return 1 ;;
+        *[!:]:) return 1 ;;
+    esac
+    v6_double=0
+    v6_rest=$v6_addr
+    while case "$v6_rest" in *::*) true ;; *) false ;; esac; do
+        v6_double=$((v6_double + 1))
+        v6_rest=${v6_rest#*::}
+    done
+    [ "$v6_double" -le 1 ] || return 1
+    v6_groups=0
+    v6_old_ifs=$IFS
+    IFS=:
+    set -f
+    # shellcheck disable=SC2086 -- splitting on ':' is the walk; globbing is off.
+    set -- $v6_addr
+    set +f
+    IFS=$v6_old_ifs
+    for v6_part in "$@"; do
+        [ -n "$v6_part" ] || continue
+        case "$v6_part" in
+            *.*)
+                # A dotted quad is the last group only, and counts as two groups.
+                [ "$v6_part" = "${v6_addr##*:}" ] || return 1
+                valid_ipv4 "$v6_part" || return 1
+                v6_groups=$((v6_groups + 2))
+                continue
+                ;;
+        esac
+        case "$v6_part" in
+            *[!0-9A-Fa-f]* | ?????*) return 1 ;;
+        esac
+        v6_groups=$((v6_groups + 1))
+    done
+    if [ "$v6_double" -eq 1 ]; then
+        [ "$v6_groups" -le 7 ]
+    else
+        [ "$v6_groups" -eq 8 ]
+    fi
+}
+
+# Whether $1 is a host name or an IPv4 address: dot-separated labels of 1-63 chars with
+# no leading, trailing or doubled dot (an empty label), and an all-numeric dotted host
+# must be the quad `valid_ipv4` accepts.
+valid_host() {
+    vh_host=$1
+    case "$vh_host" in
+        .* | *.) return 1 ;;
+    esac
+    vh_old_ifs=$IFS
+    IFS=.
+    set -f
+    # shellcheck disable=SC2086 -- splitting on '.' is the walk; globbing is off.
+    set -- $1
+    set +f
+    IFS=$vh_old_ifs
+    vh_numeric=1
+    for vh_label in "$@"; do
+        case "$vh_label" in
+            "") return 1 ;;
+            *[!0-9]*) vh_numeric=0 ;;
+        esac
+        [ "${#vh_label}" -le 63 ] || return 1
+    done
+    if [ "$vh_numeric" -eq 1 ]; then
+        case "$vh_host" in
+            *.*) valid_ipv4 "$vh_host" ;;
+            *) return 0 ;;
+        esac
+    else
+        return 0
+    fi
+}
 
 scheme="http"
 case "$upstream" in
@@ -59,9 +173,8 @@ case "$authority" in
             "" | *[!0-9A-Fa-f:.]*)
                 refuse "'$upstream' carries '$host' between brackets, which is not an IPv6 address"
                 ;;
-            *:*) ;;
-            *) refuse "'$upstream' carries '$host' between brackets, which is not an IPv6 address" ;;
         esac
+        valid_ipv6 "$host" || refuse "'$upstream' carries '$host' between brackets, which is not an IPv6 address"
         rest="${authority#*\]}"
         case "$rest" in
             "") ;;
@@ -86,6 +199,7 @@ case "$authority" in
                 refuse "'$upstream' is not a host and port: a host is letters, digits, dots, hyphens and underscores, followed by an optional :port"
                 ;;
         esac
+        valid_host "$host" || refuse "'$upstream' is not a host and port: a host is letters, digits, dots, hyphens and underscores, followed by an optional :port"
         case "$authority" in
             *:*) [ -n "$port" ] || refuse "'$upstream' has nothing after its ':' where a port belongs" ;;
         esac

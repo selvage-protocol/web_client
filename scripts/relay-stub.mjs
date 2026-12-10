@@ -25,9 +25,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
+import { WIRE_VERSION } from '../src/engine/envelope.ts';
+
 const port = Number(process.env.STUB_PORT ?? 8080);
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const WIRE = 'selvage/2';
+const WIRE = WIRE_VERSION;
 
 const META = JSON.stringify({
   capabilities: ['y-protocols/1', 'awareness'],

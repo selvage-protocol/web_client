@@ -18,6 +18,18 @@ set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 source_dir="${1:-"$here/../vscode_client"}"
 
+
+# The success line names the source checkout's HEAD, so the tree copied has to be that
+# HEAD's tree: a checkout with uncommitted edits under src/engine or src/bridge would copy
+# bytes no commit names, and the line would claim a provenance they do not have. Refuse
+# before copying anything.
+if git -C "$source_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if ! git -C "$source_dir" diff --quiet HEAD -- src/engine src/bridge \
+    || [ -n "$(git -C "$source_dir" ls-files --others --exclude-standard -- src/engine src/bridge)" ]; then
+    printf '%s has uncommitted changes under src/engine or src/bridge: commit them or copy from a clean checkout\n' "$source_dir" >&2
+    exit 1
+  fi
+fi
 for part in engine bridge; do
   if [[ ! -d "$source_dir/src/$part" ]]; then
     printf 'no src/%s in %s: pass the path to a vscode_client checkout\n' "$part" "$source_dir" >&2
