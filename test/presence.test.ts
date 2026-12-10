@@ -7,16 +7,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MonacoBinding, literalMarkdown } from '../src/browser/editor.ts';
-import {
-  ANONYMOUS_INITIALS,
-  badgeCss,
-  badgeSignature,
-  changedBadgePaths,
-  escapeCssContent,
-  initials,
-  onePerLine,
-} from '../src/browser/presence.ts';
+import { MonacoBinding } from '../src/browser/editor.ts';
+import { badgeSignature, changedBadgePaths, escapeCssContent, initials, onePerLine } from '../src/browser/presence.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 const appendedRules = [];

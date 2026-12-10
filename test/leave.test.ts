@@ -22,13 +22,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  HOST_LEAVE_QUESTION,
-  LEAVE_ASKING_LABEL,
-  LEAVE_CANCEL_LABEL,
-  LEAVE_HOST_LABEL,
-} from '../src/bridge/index.ts';
-import { LEAVE_TITLE, wireLeave } from '../src/browser/leave.ts';
+import { wireLeave } from '../src/browser/leave.ts';
 import { forgetJoinUrl } from '../src/browser/share.ts';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');

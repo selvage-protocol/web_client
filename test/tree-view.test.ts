@@ -334,6 +334,14 @@ describe('the grant tree redraws what changed', () => {
     );
   });
 
+  it('a row click opens the path the row names', () => {
+    const state = { listing: ['src/main.ts'], current: undefined, touch: false, opened: [], participants: [] };
+    const { pane, view } = makeView(state);
+    view.render();
+    openFolder(pane, 'src/');
+    rowFor(pane, 'main.ts').click();
+    assert.deepEqual(state.opened, ['src/main.ts']);
+  });
 });
 
 describe('a level of the tree', () => {
@@ -373,6 +381,25 @@ describe('a level of the tree', () => {
     state.listing = ['src/main.ts', 'src/late.ts'];
     view.render();
     assert.ok(rowOf(pane, 'src/late.ts') !== undefined, 'a path that arrived is not drawn in the open folder');
+  });
+
+  it('a nested row arrives when the folder holding it is opened', () => {
+    // A folder is in a listing only through the paths inside it, so `src/api/` is drawn at `src`'s
+    // own level: it takes one opening to reach it rather than two.
+    const state = {
+      listing: ['src/main.ts', 'src/api/handler.ts'],
+      current: undefined,
+      touch: false,
+      opened: [],
+      participants: [],
+    };
+    const { pane, view } = makeView(state);
+    view.render();
+    openFolder(pane, 'src/');
+    assert.ok(summaryFor(pane, 'api/') !== undefined, 'the nested folder row was not drawn');
+    assert.equal(rowOf(pane, 'src/api/handler.ts'), undefined, 'a shut nested folder drew its rows');
+    openFolder(pane, 'api/');
+    assert.ok(rowOf(pane, 'src/api/handler.ts') !== undefined, 'the nested level did not build');
   });
 
   it('takes the badges of the room into a level it builds later', () => {
@@ -1015,6 +1042,11 @@ function nameIn(element) {
     }
   }
   return undefined;
+}
+
+/** Whether any row carries a download control. */
+function allHasDownload(pane) {
+  return allWithClass(pane, 'download').length > 0;
 }
 
 describe('an empty listing', () => {

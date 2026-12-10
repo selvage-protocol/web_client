@@ -14,9 +14,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { metaUrl, sessionUrl } from '../src/engine/index.ts';
-import { pageOriginOf, schemeMatchBase, serverBaseOf } from '../src/browser/servers.ts';
+import { schemeMatchBase, serverBaseOf } from '../src/browser/servers.ts';
 import { resolveJoin } from '../src/browser/join.ts';
-import { buildShareLink, pageQueryParams, parsePageLink } from '../src/browser/share.ts';
 
 /** The page the guest is standing on, in the case where it is not the room's. */
 const PAGE = 'https://page.example/';

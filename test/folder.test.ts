@@ -12,24 +12,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MAX_GRANT_FILE_BYTES, MAX_GRANT_LISTING_BYTES, MAX_GRANT_NODES, MAX_GRANT_PATHS } from '../src/bridge/index.ts';
-import {
-  FOLDER_PICKER_OPTIONS,
-  FolderWorkingCopy,
-  decodableText,
-  folderCreateSentence,
-  folderMoveSentence,
-  folderPickerOf,
-  folderRemoveSentence,
-  folderWriteSentence,
-  listingCutSentence,
-  pickFolder,
-} from '../src/browser/folder.ts';
+import { FolderWorkingCopy, decodableText, folderCreateSentence, folderPickerOf, folderWriteSentence, listingCutSentence, pickFolder } from '../src/browser/folder.ts';
 import type {
   FolderDirectoryHandle,
   FolderEntry,
   FolderFileHandle,
   FolderWritable,
-} from '../src/browser/folder.ts';
+}  from '../src/browser/folder.ts';
 import { wireListingCutNotice } from '../src/browser/notice.ts';
 
 interface FileNode {
@@ -89,7 +78,7 @@ interface Log {
 }
 
 function domError(name: string): Error {
-  return new DOMException(`${name} from the double`, name);
+  return new DOMException(`${name}  from the double`, name);
 }
 
 /**

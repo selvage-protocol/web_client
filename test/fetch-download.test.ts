@@ -12,18 +12,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  FETCH_SETTLE_MS,
-  FETCH_STAND_MS,
-  fetchAndSave,
-  fetchFailedSentence,
-  fetchingSentence,
-  fetchStandMs,
-  stillAskingSentence,
-  stillEmptySentence,
-} from '../src/browser/fetch-download.ts';
+import { fetchAndSave, stillAskingSentence, stillEmptySentence } from '../src/browser/fetch-download.ts';
 import type { FetchSavePorts } from '../src/browser/fetch-download.ts';
-import { downloadCostSentence } from '../src/bridge/index.ts';
 
 /** A room whose answer arrives after `after` polls, the way a real one does over a socket. */
 function room(
@@ -166,5 +156,4 @@ describe('a path whose text has not been fetched', () => {
   });
 
 });
-
 

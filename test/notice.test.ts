@@ -12,22 +12,8 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  RECONNECTING_NOTE,
-  disconnectingReading,
-  graceWording,
-  hostBackSentence,
-  hostLeftSentence,
-} from '../src/bridge/index.ts';
-import {
-  HOST_BACK_STAND_MS,
-  TOAST_STAND_MS,
-  TOASTS_SHOWN,
-  TRANSIENT_STAND_MS,
-  downloadedSentence,
-  wireDownloadToasts,
-  wireSessionCard,
-} from '../src/browser/notice.ts';
+import { RECONNECTING_NOTE, disconnectingReading, graceWording, hostBackSentence } from '../src/bridge/index.ts';
+import { HOST_BACK_STAND_MS, TOAST_STAND_MS, TOASTS_SHOWN, wireDownloadToasts, wireSessionCard } from '../src/browser/notice.ts';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
@@ -97,6 +83,26 @@ function ticking() {
 }
 
 describe('the countdown reads in the unit the window deserves', () => {
+  it('counts a window a person can watch in whole seconds, the way the design draws it', () => {
+    assert.equal(disconnectingReading(30_000, 30_000), '30s');
+    assert.equal(disconnectingReading(30_000, 1_000), '1s');
+    // Any part of a second left is still a second the host can come back in, and `0s` is not a
+    // thing to show.
+    assert.equal(disconnectingReading(30_000, 400), '1s');
+    assert.equal(disconnectingReading(30_000, 0), '0s');
+    for (const remaining of [1_000, 12_500, 30_000]) {
+      assert.ok(!/second|minute|hour/.test(disconnectingReading(30_000, remaining)));
+    }
+  });
+
+  it('reads a window nobody can watch in the largest whole unit it still has', () => {
+    // The server's own number can be anything up to an hour, and 3600 seconds is not a countdown
+    // any person reads: past a minute the card falls back to `graceWording`'s unit, rounded down so
+    // the reading never hands the guest time the room does not have.
+    assert.equal(disconnectingReading(60_000, 60_000), '1 minute');
+    assert.equal(disconnectingReading(600_000, 599_999), '9 minutes');
+    assert.equal(disconnectingReading(3_600_000, 3_600_000), '1 hour');
+  });
 
 });
 

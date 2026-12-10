@@ -17,13 +17,12 @@ import { readFileSync } from 'node:fs';
 import { FolderWorkingCopy } from '../src/browser/folder.ts';
 import type { FolderDirectoryHandle, FolderEntry, FolderFileHandle } from '../src/browser/folder.ts';
 import { listingSource } from '../src/browser/relay.ts';
-import { grantLevels } from '../src/browser/tree.ts';
-import { grantUnion } from '../src/bridge/index.ts';
+
 import {
   checkNewEntry,
   createInFolder,
   newEntryPath,
-} from '../src/browser/new-entry.ts';
+}  from '../src/browser/new-entry.ts';
 import type { NewEntryContext } from '../src/browser/new-entry.ts';
 
 const SHELL = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -270,7 +269,6 @@ function context(overrides: Partial<NewEntryContext> = {}): NewEntryContext {
     ...overrides,
   };
 }
-
 
 describe('the live checks', () => {
   it('refuses a path that steps out of the tree, before the grant rule even sees it', () => {

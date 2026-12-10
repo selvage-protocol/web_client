@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import {
   DISPLAY_NAME_KEY,
   initJoinCard,
-} from '../src/browser/join.ts';
+}  from '../src/browser/join.ts';
 import type { JoinCardElements } from '../src/browser/join.ts';
 
 function elements(over: Partial<JoinCardElements> = {}): JoinCardElements {

@@ -13,7 +13,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MonacoBinding } from '../src/browser/editor.ts';
-import { roomGoneMessage } from '../src/browser/ended.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 globalThis.document = {

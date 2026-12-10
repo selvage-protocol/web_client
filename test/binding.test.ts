@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MonacoBinding, SELECTION_INTERVAL_MS } from '../src/browser/editor.ts';
+import { MonacoBinding } from '../src/browser/editor.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 const appended = [];

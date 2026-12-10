@@ -9,14 +9,17 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MonacoBinding } from '../src/browser/editor.ts';
-import { rosterLabel } from '../src/bridge/index.ts';
-import { persistJoinUrl } from '../src/browser/share.ts';
+
 import {
+  EMPTY_FILE_TITLE,
+  EMPTY_IN_ROOM_TITLE,
+  IN_THE_ROOM_TITLE,
+  NOT_READ_TITLE,
+  NOT_SENT_TITLE,
   dirOpen,
   roomMark,
   rowsKey,
-} from '../src/browser/tree-state.ts';
-import { describeJoinError } from '../src/browser/transport.ts';
+}  from '../src/browser/tree-state.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 globalThis.document = {
@@ -139,6 +142,36 @@ describe('what a row says about the room', () => {
     binding.dispose();
   });
 
+  it('the room’s own open set is what the `●` is drawn from, and the text from what is here', async () => {
+    const { binding, overrides } = setup(new Map([['a.txt', 'aaa']]), { held: ['a.txt'] });
+    assert.equal(binding.isOpenInRoom('a.txt'), true);
+    assert.equal(binding.isOpenInRoom('b.txt'), false);
+    assert.equal(binding.hasText('a.txt'), true);
+    assert.equal(binding.hasText('b.txt'), false);
+    // A path the room holds whose text has not arrived is not an empty file: nothing has been sent
+    // and nothing has been read, so the row says that rather than claiming the file is empty.
+    overrides.held = ['a.txt', 'b.txt'];
+    // A path with no text here is not an empty file and does not claim to be one: `isTextEmpty` is
+    // about text this window holds, and what the row says about a path with none is `roomMark`'s.
+    assert.equal(binding.isTextEmpty('b.txt'), false);
+    assert.deepEqual(roomMark({ inRoom: true, textHere: false, textEmpty: false, host: false }), {
+      kind: 'not-here',
+      title: NOT_SENT_TITLE,
+    });
+    assert.deepEqual(roomMark({ inRoom: true, textHere: false, textEmpty: false, host: true }), {
+      kind: 'not-here',
+      title: NOT_READ_TITLE,
+    });
+    assert.deepEqual(roomMark({ inRoom: true, textHere: true, textEmpty: false, host: false }), {
+      kind: 'in-room',
+      title: IN_THE_ROOM_TITLE,
+    });
+    assert.deepEqual(roomMark({ inRoom: false, textHere: true, textEmpty: false, host: false }), {
+      kind: 'none',
+    });
+    binding.dispose();
+  });
+
   it('an open the room has not answered holds no text, whatever the editor is showing', async () => {
     // B1's other half, at the layer the row's ⤓ reads its decision from. `openDocument` builds the
     // model out of the engine's `text(path)`, and for a guest that text is `''` until the room
@@ -160,6 +193,18 @@ describe('what a row says about the room', () => {
     binding.dispose();
   });
 
+  it('`empty` is kept for text the room sent and which is empty', () => {
+    assert.equal(EMPTY_FILE_TITLE, 'The file is empty.');
+    assert.equal(EMPTY_IN_ROOM_TITLE, 'The room sent its text, and it is empty.');
+    assert.deepEqual(roomMark({ inRoom: true, textHere: true, textEmpty: true, host: false }), {
+      kind: 'empty',
+      title: EMPTY_IN_ROOM_TITLE,
+    });
+    assert.deepEqual(roomMark({ inRoom: true, textHere: true, textEmpty: true, host: true }), {
+      kind: 'empty',
+      title: EMPTY_FILE_TITLE,
+    });
+  });
 });
 
 describe('drop signal', () => {
@@ -179,12 +224,6 @@ describe('drop signal', () => {
     );
     binding.dispose();
   });
-});
-
-describe('manual join persistence', () => {
-});
-
-describe('unreachable server copy', () => {
 });
 
 describe('tree directory openness', () => {

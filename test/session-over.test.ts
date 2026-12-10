@@ -17,11 +17,9 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SESSION_ENDED_MESSAGE, roomGoneSentence } from '../src/bridge/index.ts';
-import { dropSession, roomGoneMessage } from '../src/browser/ended.ts';
-import { endingReason } from '../src/engine/index.ts';
+import { dropSession } from '../src/browser/ended.ts';
+
 import { addressBarInvite, resolveJoin, showStartAgain } from '../src/browser/join.ts';
-import { displayShareLink } from '../src/browser/share.ts';
 
 const ended = readFileSync(new URL('../src/browser/ended.ts', import.meta.url), 'utf8');
 const room = readFileSync(new URL('../src/browser/room.ts', import.meta.url), 'utf8');
@@ -125,9 +123,3 @@ describe('the card the page comes back to', () => {
 
 });
 
-describe('the share bar shows the link, not a prefix of it', () => {
-
-});
-
-describe('the paste hint on the bare card', () => {
-});

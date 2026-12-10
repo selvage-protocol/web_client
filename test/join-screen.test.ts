@@ -10,30 +10,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SHARED_SESSION_IDENTITY, guestIdentity, hostingIdentity } from '../src/bridge/index.ts';
 import {
   ProtocolError,
   TRY_AGAIN_LATER,
   code as errCode,
   encodeKey,
   parseSessionUrl,
-} from '../src/engine/index.ts';
-import {
-  DISPLAY_NAME_KEY,
-  INCOMPLETE_INVITE_SENTENCE,
-  inviteShortfall,
-  joinOnEnter,
-  loadDisplayName,
-  resolveJoin,
-  saveDisplayName,
-  validateDisplayName,
-} from '../src/browser/join.ts';
-import {
-  describeJoinError,
-  describeJoinErrorForDisplay,
-  joinFailureDetail,
-} from '../src/browser/transport.ts';
-import { buildShareLink, pageQueryParams, parsePageLink } from '../src/browser/share.ts';
+}  from '../src/engine/index.ts';
+import { inviteShortfall, joinOnEnter, loadDisplayName, resolveJoin, saveDisplayName, validateDisplayName } from '../src/browser/join.ts';
+import { describeJoinError, describeJoinErrorForDisplay } from '../src/browser/transport.ts';
+import { pageQueryParams } from '../src/browser/share.ts';
 
 const BASE = 'ws://127.0.0.1:9';
 /** The page a guest is standing on when it is not the room's own page. */
@@ -353,10 +339,6 @@ describe('joinOnEnter', () => {
     assert.equal(attempts, 0);
     assert.equal(event.prevented, false);
   });
-});
-
-describe('share-link bar', () => {
-
 });
 
 describe('failure display and diagnostics', () => {

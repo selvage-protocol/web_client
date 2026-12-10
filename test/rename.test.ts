@@ -15,7 +15,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { renameRefused, renameSelf, renamedSentence } from '../src/browser/rename.ts';
+import { renameSelf } from '../src/browser/rename.ts';
 import { MAX_DISPLAY_NAME_UNITS } from '../src/browser/join.ts';
 
 /**
@@ -42,9 +42,6 @@ function renamingPage(seated: string, failure?: string) {
   };
   return { seen, ports, name: () => current };
 }
-
-describe('the sentence a rename is confirmed with', () => {
-});
 
 describe('renaming yourself', () => {
   it('sends the trimmed name and tells the room, the storage and the person', async () => {

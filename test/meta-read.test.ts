@@ -119,6 +119,11 @@ describe('what a /meta body has to be to be a Selvage server', () => {
 });
 
 describe('the three answers a read can give', () => {
+  it('answers as a Selvage server, with the body', async () => {
+    const read = await readServerMeta(BASE, { fetchImpl: answering(JSON.stringify(REAL_META)) });
+    assert.equal(read.kind, 'server');
+    assert.deepEqual(read.kind === 'server' ? read.meta : undefined, REAL_META);
+  });
 
   it('answers as something else where the origin is not a Selvage server', async () => {
     const empty = await readServerMeta(BASE, { fetchImpl: answering('{}') });

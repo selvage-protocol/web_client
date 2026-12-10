@@ -15,17 +15,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { HOST_RUNS_IN_A_CLIENT } from '../src/browser/host.ts';
-import {
-  CARD_JOIN_CLASS,
-  CARD_START_CLASS,
-  cardIntentOf,
-  clearNameFailure,
-  initJoinCard,
-  primaryActionOf,
-  showJoinFailure,
-  showNameFailure,
-} from '../src/browser/join.ts';
+import { CARD_JOIN_CLASS, cardIntentOf, clearNameFailure, initJoinCard, primaryActionOf, showJoinFailure, showNameFailure } from '../src/browser/join.ts';
 import type { JoinCardElements } from '../src/browser/join.ts';
 
 const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -77,12 +67,6 @@ describe('what the address bar makes the card', () => {
 
 });
 
-describe('the start card: what a person with no invite reads first', () => {
-});
-
-describe('the invite path: the disclosure a person with a link opens', () => {
-});
-
 describe('the join card: what a person who followed a link reads', () => {
   it('asks the name and joins the room the address names', () => {
     const wired = elements();
@@ -95,10 +79,6 @@ describe('the join card: what a person who followed a link reads', () => {
     assert.equal(wired.inviteReveal.hidden, true, 'a page with a link asks whether it has one');
     assert.equal(wired.inviteWrap.hidden, true, 'the guest is asked to paste the link they followed');
   });
-
-});
-
-describe('the name error stands where the name was asked for', () => {
 
 });
 

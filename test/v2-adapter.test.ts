@@ -12,10 +12,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { listingSource, pageEngine } from '../src/browser/relay.ts';
+import { pageEngine } from '../src/browser/relay.ts';
 import { PeerEngine } from '../src/bridge/index.ts';
 import { buildShareLink, parsePageLink } from '../src/browser/share.ts';
-import { fragmentOf, resolveJoin } from '../src/browser/join.ts';
+import { resolveJoin } from '../src/browser/join.ts';
 import { sessionUrl } from '../src/engine/urls.ts';
 import type { EngineEvent, SessionInfo } from '../src/engine/index.ts';
 

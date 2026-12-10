@@ -7,22 +7,8 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
-import {
-  FACE_LIMIT,
-  MORE_ANCHOR,
-  PHONE_FACE_LIMIT,
-  faceLabel,
-  focusInto,
-  menuPlacement,
-  renderEveryoneMenu,
-  renderPersonMenu,
-  renderRoom,
-  renameHoldsTheList,
-  syncExpanded,
-  visibleFaces,
-} from '../src/browser/room.ts';
+import { FACE_LIMIT, faceLabel, focusInto, renderEveryoneMenu, renderPersonMenu, renderRoom, renameHoldsTheList, syncExpanded, visibleFaces } from '../src/browser/room.ts';
 import type { RoomPerson } from '../src/browser/room.ts';
 
 /** The smallest document a render needs: elements, their attributes, and the events they fire. */
@@ -262,6 +248,28 @@ describe('the faces a cluster shows', () => {
 });
 
 describe('the cluster and the faces in it', () => {
+  it('names the group for the room, and the faces for the people', () => {
+    const { host } = renderCluster([SELF, MIRA, SAM]);
+    assert.equal(host.getAttribute('role'), 'group');
+    assert.equal(host.getAttribute('aria-label'), '3 in the room');
+    const faces = buttonsIn(host);
+    assert.deepEqual(
+      faces.map((face) => face.getAttribute('aria-label')),
+      ['Jo, (you)', 'Mira, host', 'sam'],
+    );
+    // The host's role is beside the name in the accessible name and after a separator in the
+    // tooltip; every other face reads the bare name.
+    assert.deepEqual(
+      faces.map((face) => face.title),
+      ['Jo', 'Mira \u00b7 Host', 'sam'],
+    );
+  });
+
+  it('carries the person’s marks in the order the design draws them', () => {
+    assert.equal(faceLabel(MIRA, [SELF, MIRA], 'peer-mira'), 'Mira, host, following');
+    assert.equal(faceLabel(SELF, [SELF, MIRA], undefined), 'Jo, (you)');
+    assert.equal(faceLabel({ ...MIRA, role: 'guest' }, [MIRA], undefined), 'Mira');
+  });
 
 });
 
@@ -347,6 +355,47 @@ describe('the own name’s edit', () => {
     return { menu, events, edit };
   }
 
+  it('opens the field on the name in force, in place of the control that opened it', () => {
+    const { menu, edit } = renaming();
+    const field = withClass(menu, 'rename')[0];
+    assert.equal(field.tag, 'input');
+    assert.equal(field.value, 'Jo');
+    assert.equal(field.maxLength, 32);
+    assert.equal(field.getAttribute('aria-label'), 'The name other participants see');
+    assert.equal(field.title, 'The name other participants see');
+    assert.equal(withClass(menu, 'rename-edit').length, 1);
+    assert.equal(withClass(menu, 'rename-edit')[0].children.includes(field), true);
+    assert.equal(edit.field, field, 'the draw does not hand its field back to the page');
+    assert.equal(
+      buttonsIn(menu).some((verb) => textOf(verb) === 'Rename'),
+      false,
+      'a second Rename opens a second field',
+    );
+  });
+
+  it('disables the ✓ while the field names nothing, and sends what it holds', () => {
+    const { menu, events } = renaming();
+    const field = withClass(menu, 'rename')[0];
+    const save = withClass(menu, 'rename-save')[0];
+    const cancel = withClass(menu, 'rename-cancel')[0];
+    assert.equal(save.getAttribute('aria-label'), 'Set this name');
+    assert.equal(cancel.getAttribute('aria-label'), 'Leave the name as it is');
+    field.value = '  ';
+    field.fire('input');
+    assert.equal(save.disabled, true, 'a name of nothing is offered to the room');
+    field.value = 'ada';
+    field.fire('input');
+    assert.equal(save.disabled, false);
+    field.fire('keydown', { key: 'Enter' });
+    assert.deepEqual(events, [['commit', 'ada']], 'Enter does not send the typed name');
+    field.fire('keydown', { key: 'Escape' });
+    assert.deepEqual(events, [['commit', 'ada'], ['cancel']], 'Escape does not drop the typed name');
+    save.fire('click');
+    assert.deepEqual(events.at(-1), ['commit', 'ada'], 'the ✓ sends something else');
+    cancel.fire('click');
+    assert.deepEqual(events.at(-1), ['cancel'], 'the ✕ sends something');
+  });
+
   it('holds the dialog still only while the person is in the name field', () => {
     const { edit } = renaming();
     const field = edit.field as any;
@@ -363,6 +412,33 @@ describe('the own name’s edit', () => {
 });
 
 describe('everyone in the room', () => {
+  it('counts the room, and gives every person a row', () => {
+    const document = makeDocument();
+    globalThis.document = document as unknown as Document;
+    const menu = document.createElement('div') as any;
+    const picks: string[] = [];
+    const people = [SELF, MIRA, SAM];
+    renderEveryoneMenu(menu, people, {
+      followedPeerId: 'peer-mira',
+      onPick: (peerId: string) => void picks.push(peerId),
+    });
+    assert.equal(menu.getAttribute('role'), 'dialog');
+    assert.equal(menu.getAttribute('aria-label'), 'Everyone in the room');
+    assert.equal(withClass(menu, 'name')[0].textContent, '3 in the room');
+    const rows = withClass(menu, 'list')[0].children;
+    assert.equal(rows.length, 3);
+    // Each row is one control, and its name carries the marks the face wears: the row is what a
+    // reader reaches, and the face inside it is a picture of one.
+    const verbs = buttonsIn(menu);
+    assert.deepEqual(
+      verbs.map((verb) => verb.getAttribute('aria-label')),
+      ['Jo, (you)', 'Mira, host, following, in src/room.rs', 'sam, not in a file yet'],
+    );
+    assert.equal(withClass(verbs[0], 'marks')[0].textContent, '(you)');
+    assert.equal(withClass(verbs[2], 'where')[0].textContent, 'not in a file yet');
+    verbs[1].fire('click');
+    assert.deepEqual(picks, ['peer-mira']);
+  });
 });
 
 /**

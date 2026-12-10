@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildShareLink, pageQueryParams, parsePageLink, repeatedPageName } from '../src/browser/share.ts';
+import { buildShareLink, parsePageLink, repeatedPageName } from '../src/browser/share.ts';
 
 describe('share links', () => {
 
@@ -90,5 +90,3 @@ describe('share links', () => {
   });
 });
 
-describe('page query params', () => {
-});

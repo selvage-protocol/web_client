@@ -8,11 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  linkOpensExternally,
-  linkTargetScheme,
-  registerLinkGuard,
-} from '../src/browser/links.ts';
+import { registerLinkGuard } from '../src/browser/links.ts';
 import type { GuardableOpenerService, LinkTarget } from '../src/browser/links.ts';
 
 function fakeService(): { service: GuardableOpenerService; openers: Array<(target: LinkTarget) => boolean | Promise<boolean>>; disposals: () => number } {
@@ -29,14 +25,6 @@ function fakeService(): { service: GuardableOpenerService; openers: Array<(targe
     },
   };
 }
-
-describe('linkOpensExternally', () => {
-
-});
-
-describe('linkTargetScheme', () => {
-
-});
 
 describe('registerLinkGuard', () => {
 
