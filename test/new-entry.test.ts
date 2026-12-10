@@ -155,44 +155,6 @@ function guestTree(grant: readonly string[], documents: readonly string[] = []) 
   return (levels.get('') ?? []).map((child) => `${child.name}${child.directory ? '/' : ''}`);
 }
 
-// -- the rows -----------------------------------------------------------------
-
-/** A DOM the row can be driven through: elements that remember their listeners and their text. */
-function makeElement(tag: string) {
-  const element = {
-    tag,
-    children: [] as unknown[],
-    textContent: '',
-    value: '',
-    disabled: false,
-    hidden: false,
-    handlers: {} as Record<string, Array<(event: unknown) => void>>,
-    addEventListener: (type: string, run: (event: unknown) => void) => {
-      (element.handlers[type] ??= []).push(run);
-    },
-    removeEventListener: (type: string, run: (event: unknown) => void) => {
-      element.handlers[type] = (element.handlers[type] ?? []).filter((known) => known !== run);
-    },
-    fire: (type: string, event: unknown = {}) => {
-      for (const run of element.handlers[type] ?? []) {
-        run(event);
-      }
-    },
-  };
-  return element;
-}
-
-function makeRow() {
-  const surface = {
-    row: makeElement('div'),
-    file: makeElement('button'),
-    folder: makeElement('button'),
-    name: makeElement('input'),
-    message: makeElement('p'),
-  };
-  return surface;
-}
-
 describe('the name a create is asked for', () => {
   it('is the typed name, trimmed, with the slashes a folder habit adds dropped', () => {
     assert.equal(newEntryPath('  notes.md  '), 'notes.md');
