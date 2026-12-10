@@ -5,7 +5,7 @@
 # `src/bridge`): the engine speaks the wire and knows no editor, so this client drives
 # the same code rather than writing it a second time.
 #
-# Upstream SHA this copy matches: 903ed7d5e4e723c418f509ad3ff868382b39607a (vscode_client main).
+# Upstream SHA this copy matches: 1c42eed (vscode_client t3/80195a9c, pending merge to main).
 # After re-running this script, update the SHA above to the source checkout's HEAD.
 #
 #   scripts/sync-engine.sh [path-to-vscode_client-checkout]
