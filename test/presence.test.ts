@@ -158,6 +158,21 @@ describe('renderCursors parity', () => {
     const carets = decorations.filter((entry) => entry.options.hoverMessage !== undefined);
     assert.equal(carets.length, 2);
     assert.equal(carets[0].options.hoverMessage.value, 'bob · guest');
+    // Ranges, not just labels: bob's caret sits at head 5 (line 2, column 3 of `ab\ncdef\ng`)
+    // and amy's at head 4 (line 2, column 2). A caret drawn at the wrong offset fails here even
+    // though its badge and hover still read right.
+    assert.deepEqual(carets[0].range, {
+      startLineNumber: 2,
+      startColumn: 3,
+      endLineNumber: 2,
+      endColumn: 3,
+    });
+    assert.deepEqual(carets[1].range, {
+      startLineNumber: 2,
+      startColumn: 2,
+      endLineNumber: 2,
+      endColumn: 2,
+    });
     // The caret bar stays visible: a 2px tint no wash can cover, plus the ruler tick.
     assert.ok(
       appendedRules.some((rule) => /border-left: 2px solid/.test(rule)),

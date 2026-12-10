@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MonacoBinding } from '../src/browser/editor.ts';
+import { MonacoBinding, SELECTION_INTERVAL_MS } from '../src/browser/editor.ts';
 
 // Minimal DOM: the binding owns one <style> element for peer colours.
 const appended = [];
@@ -217,6 +217,56 @@ describe('MonacoBinding', () => {
     publish();
     timers.fire();
     assert.deepEqual(selections, [['notes.txt', { anchor: 4, head: 6 }]]);
+    binding.dispose();
+  });
+
+  it('a burst of caret events costs one read of the buffer and one presence frame', async () => {
+    const engine = makeEngine(new Map([['notes.txt', 'ab\ncdef\ng']]));
+    const selections = [];
+    engine.setSelection = (path, selection) => void selections.push([path, selection]);
+    const editor = makeEditor();
+    let publish;
+    editor.onDidChangeCursorSelection = (listener) => {
+      publish = listener;
+      return { dispose: () => {} };
+    };
+    const timers = new ManualTimers();
+    const model = makeModel('ab\ncdef\ng');
+    const inner = model.getValue;
+    let reads = 0;
+    model.getValue = () => {
+      reads += 1;
+      return inner();
+    };
+    const binding = new MonacoBinding({
+      engine,
+      editor,
+      onNotice: () => {},
+      createModel: () => model,
+      timers,
+    });
+    await binding.openDocument('notes.txt');
+    timers.fire();
+    // A held arrow key is a selection event per step, and the steps must not copy the whole
+    // buffer and put a frame on the wire.
+    reads = 0;
+    selections.length = 0;
+    for (const column of [1, 2, 3, 4, 5]) {
+      editor.selection = {
+        selectionStartLineNumber: 2,
+        selectionStartColumn: column,
+        positionLineNumber: 2,
+        positionColumn: column,
+      };
+      publish();
+    }
+    assert.equal(reads, 0, 'a caret event read the buffer before the interval passed');
+    assert.deepEqual(selections, [], 'a caret event published before the interval passed');
+    assert.deepEqual(timers.intervals().slice(-1), [SELECTION_INTERVAL_MS]);
+    timers.fire();
+    assert.equal(reads, 1, 'the flush did not read the buffer exactly once');
+    // Where the caret ended, not each step on the way: line 2 column 5 is offset 7.
+    assert.deepEqual(selections, [['notes.txt', { anchor: 7, head: 7 }]]);
     binding.dispose();
   });
 

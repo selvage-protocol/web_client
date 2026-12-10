@@ -12,7 +12,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fetchAndSave, stillAskingSentence, stillEmptySentence } from '../src/browser/fetch-download.ts';
+import {
+  FETCH_SETTLE_MS,
+  FETCH_STAND_MS,
+  fetchAndSave,
+  fetchStandMs,
+  stillAskingSentence,
+  stillEmptySentence,
+} from '../src/browser/fetch-download.ts';
 import type { FetchSavePorts } from '../src/browser/fetch-download.ts';
 
 /** A room whose answer arrives after `after` polls, the way a real one does over a socket. */
@@ -54,6 +61,20 @@ function room(
     },
   };
 }
+
+describe('the stand a fetch waits under', () => {
+  it('gives the room a stand derived from the server’s own renewal window', () => {
+    // A fold can cost a whole renewal window, so the stand is one window plus the settle, read
+    // from the server's number rather than assumed. The fetch cases below pass explicit polls
+    // and would not notice the calculation itself changing.
+    assert.equal(fetchStandMs(15_000), 15_000 + FETCH_SETTLE_MS);
+    assert.ok(fetchStandMs(15_000) > 15_000, 'the stand is shorter than one fold');
+    assert.equal(fetchStandMs(30_000), 30_000 + FETCH_SETTLE_MS);
+    // With no seated session to read it from, the page falls back to its own number rather than
+    // standing for ever or for nothing.
+    assert.equal(fetchStandMs(undefined), FETCH_STAND_MS);
+  });
+});
 
 describe('a path this window already holds', () => {
   it('is saved at once, with no fetch and no message', async () => {
