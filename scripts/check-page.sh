@@ -60,7 +60,7 @@ until last="$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' "$base/" 2>&1
 done
 
 echo "=== types: every file in dist/, served with the type the table gives it ==="
-node scripts/check-content-types.mjs "$base" || fail "the served media types are not the page's table"
+node scripts/check-content-types.mjs "$base" "$dist" || fail "the served media types are not the page's table"
 
 echo "=== bytes: what is served is what dist/ holds ==="
 same() {
