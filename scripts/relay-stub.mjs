@@ -25,11 +25,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
-import { WIRE_VERSION } from '../src/engine/envelope.ts';
 
 const port = Number(process.env.STUB_PORT ?? 8080);
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-const WIRE = WIRE_VERSION;
+// A literal, deliberately: this file is mounted alone at /stub.mjs in the smoke
+// image, so no import from the checkout can resolve there.
+const WIRE = 'selvage/2';
 
 const META = JSON.stringify({
   capabilities: ['y-protocols/1', 'awareness'],

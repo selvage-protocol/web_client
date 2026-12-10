@@ -109,9 +109,7 @@ function check(name, condition) {
 check('proof targets the TLS endpoint', BASE.startsWith('wss://'));
 const meta = metaUrl(BASE);
 check(`meta derives to https (${meta})`, meta.startsWith('https://'));
-// The rule itself, exercised on the page's own function rather than on this script's
-// derived strings: removing the scheme-match at the join would leave the checks above
-// green, so the conversion and its meta derivation are asserted here directly.
+// The rule itself, on the page's own function: the upgrade and its meta derivation.
 const matched = schemeMatchBase('ws://plain.invalid:8080', 'https:');
 check(`scheme-match upgrades ws to wss (${matched})`, matched.startsWith('wss://'));
 check(`scheme-matched meta derives to https (${metaUrl(matched)})`, metaUrl(matched).startsWith('https://'));

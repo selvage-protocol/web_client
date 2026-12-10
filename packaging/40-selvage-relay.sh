@@ -116,19 +116,28 @@ valid_ipv6() {
     fi
 }
 
-# Whether $1 is a host name or an IPv4 address: dot-separated labels of 1-63 chars with
-# no leading, trailing or doubled dot (an empty label), and an all-numeric dotted host
-# must be the quad `valid_ipv4` accepts.
+# Whether $1 is a host name or an IPv4 address: dot-separated non-empty labels with
+# no leading or doubled dot (an empty label; one trailing FQDN dot is dropped), and an
+# all-numeric dotted host must be the quad `valid_ipv4` accepts.
 valid_host() {
     vh_host=$1
     case "$vh_host" in
-        .* | *.) return 1 ;;
+        .*) return 1 ;;
+        *.)
+            # One trailing dot is the FQDN spelling of the same host; a second one leaves
+            # an empty label and is refused by the walk below.
+            vh_host=${vh_host%.}
+            case "$vh_host" in
+                "") return 1 ;;
+                *.) return 1 ;;
+            esac
+            ;;
     esac
     vh_old_ifs=$IFS
     IFS=.
     set -f
     # shellcheck disable=SC2086 -- splitting on '.' is the walk; globbing is off.
-    set -- $1
+    set -- $vh_host
     set +f
     IFS=$vh_old_ifs
     vh_numeric=1
@@ -137,7 +146,6 @@ valid_host() {
             "") return 1 ;;
             *[!0-9]*) vh_numeric=0 ;;
         esac
-        [ "${#vh_label}" -le 63 ] || return 1
     done
     if [ "$vh_numeric" -eq 1 ]; then
         case "$vh_host" in
