@@ -15,14 +15,13 @@
 # costs, including that this relay is a route on the origin and not the front
 # `PROTOCOL.md` §12 asks a public deployment for.
 #
-# The bundle is the `dist/` committed in this repository, copied rather than
-# rebuilt here. The `checks` job in .github/workflows/ci.yml rebuilds the bundle on
-# every pull request and compares it byte for byte with the commit's own copy
-# (`scripts/check-dist.sh`), so what this COPY takes is the reviewed bytes. What a
-# rebuild inside the image would add is nothing that job does not already assert, and
-# it would add a node toolchain, a fetch and ImageMagick 7 to this build for it. A
-# page that must be built somewhere else is served by mounting a `dist/` over
-# `/usr/share/nginx/html` instead, which needs no command override.
+# The bundle is built in the first stage from this commit's sources, so the
+# image always serves what the tree names: `dist/` is generated output and is
+# not committed. The build stage is the same shape the `checks` job in
+# .github/workflows/ci.yml runs the bundle build in (`node:22-trixie-slim` with
+# ImageMagick 7, which renders the sized icons). A page that must overlap the
+# image can still be served by mounting a locally built `dist/` over
+# `/usr/share/nginx/html`, which needs no command override.
 #
 # The runtime is `nginxinc/nginx-unprivileged`, nginx with two changes of its own:
 # it runs as uid 101 and it listens on 8080, so nothing in the image needs a
@@ -49,6 +48,19 @@
 # shape is checked there rather than interpolated as it arrives, and an `https://`
 # base is verified against the base image's own CA bundle with the upstream's name
 # sent as SNI.
+FROM node:22-trixie-slim AS build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends imagemagick \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY tsconfig.json ./
+COPY src ./src
+COPY public ./public
+COPY scripts/build.mjs scripts/dist-icons.mjs ./scripts/
+RUN npm run build
+
 FROM nginxinc/nginx-unprivileged:1.30-alpine-slim
 
 # The version comes from package.json in the release path
@@ -73,7 +85,7 @@ COPY --chown=101:101 packaging/default.conf /etc/nginx/conf.d/default.conf
 # in the tree, which COPY carries over; `scripts/test-relay-config.sh` asserts the mode.
 COPY --chown=101:101 packaging/40-selvage-relay.sh /docker-entrypoint.d/40-selvage-relay.sh
 COPY --chown=101:101 packaging/relay.conf.template /etc/nginx/relay.conf.template
-COPY --chown=101:101 dist/ /usr/share/nginx/html/
+COPY --from=build --chown=101:101 /build/dist/ /usr/share/nginx/html/
 COPY --chown=101:101 LICENSE-MIT LICENSE-APACHE /licenses/
 
 # The relay's TLS directives name this bundle, and whether the base image carries it is

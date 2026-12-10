@@ -4,7 +4,7 @@
 # found here rather than on a runner.
 #
 #   scripts/ci-local.sh checks     # the `checks` job: the dry_run guard's Python and the gating of the workflows
-#                                 # that declare it, install, typecheck, build, the build reproduces dist/, the suite CI can run, the origin relay's config against SELVAGE_SERVER, every shell script parses, the links in README.md and docs/
+#                                 # that declare it, install, typecheck, build, the suite CI can run, the origin relay's config against SELVAGE_SERVER, every shell script parses, the links in README.md and docs/
 #   scripts/ci-local.sh links      # the link check alone: lychee over README.md and docs/, to run it while editing prose
 #   scripts/ci-local.sh container  # the `image` workflow's `container` job: docker build, a hardened run, the page asserted (needs Docker)
 #   scripts/ci-local.sh integration # public live proofs; explicit SELVAGE_SELVAGED and SELVAGE_CHROMIUM required
@@ -86,15 +86,8 @@ job_checks() {
   npm ci --no-audit --no-fund
   say "checks: typecheck"
   npm run typecheck
-  # The commit's own `dist/`, before the build overwrites it: the same comparison the
-  # workflow's step makes, through the same script.
-  say "checks: keep the committed dist/ to compare against"
-  rm -rf "$TMPDIR/dist-committed"
-  cp -r dist "$TMPDIR/dist-committed"
   say "checks: build"
   npm run build
-  say "checks: the build reproduces the committed dist/"
-  scripts/check-dist.sh "$TMPDIR/dist-committed"
   say "checks: the suite CI can run"
   npm test
   # The image's origin relay is written at startup by an entrypoint script from

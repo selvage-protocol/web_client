@@ -56,7 +56,10 @@ for arch in amd64 arm64; do
     label="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$name")"
     [ "$label" = "$version" ] || fail "linux/$arch carries version label '$label', want '$version'"
     echo "label OK on linux/$arch: $label"
-    scripts/check-page.sh "http://127.0.0.1:$port" || {
+    mkdir -p "${TMPDIR:-$repo_root/.tmp}"
+    image_dist="$(mktemp -d "${TMPDIR:-$repo_root/.tmp}/readback-dist.XXXXXX")"
+    docker cp "$name:/usr/share/nginx/html/." "$image_dist/"
+    scripts/check-page.sh "http://127.0.0.1:$port" "$image_dist" || {
         docker logs "$name" >&2 || true
         exit 1
     }

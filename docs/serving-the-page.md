@@ -83,7 +83,7 @@ docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges:true
 On its own it serves the page and no endpoint: `/meta` and `/session` answer 404 with the page's own
 `404.html`.
 
-The image carries this repository's committed `dist/`. The runtime is `nginx-unprivileged` as
+The image carries a `dist/` built in the image from this repository's sources at build time. The runtime is `nginx-unprivileged` as
 uid 101 on port 8080, and it answers the media types, the cache policy and the content-security
 policy that `selvaged`'s own page handler decides for the one-origin shape: a hashed chunk pinned
 for a year, everything else revalidating, `no-referrer`, `nosniff`. It holds nothing writable:
